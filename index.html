@@ -1,0 +1,2918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wingspan - Timeline</title>
+  <meta name="description" content="Wingspan timeline tracker.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'Courier New', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Outfit', 'sans-serif';
+      background-color: #ffffff;
+      color: #111827;
+    }
+    
+    #canvas-viewport {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px);
+      background-size: 48px 48px;
+    }
+
+    .panel-shadow {
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1), 0 4px 12px rgba(0,0,0,0.05);
+    }
+    .panel-shadow-lg {
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.03);
+    }
+
+    .interactive-btn {
+      transition: all 0.15s ease;
+    }
+    .interactive-btn:active {
+      transform: scale(0.97);
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    body.dark-theme {
+      color: #e2e8f0;
+    }
+    body.dark-theme #central-focus-box {
+      background-color: rgba(15, 23, 42, 0.96) !important;
+      border-color: #1e293b !important;
+      color: #e2e8f0 !important;
+    }
+    body.dark-theme #central-focus-box .border-b {
+      border-color: #1e293b !important;
+    }
+    body.dark-theme #central-focus-box .text-slate-500 {
+      color: #94a3b8 !important;
+    }
+    body.dark-theme #focus-events-list .border {
+      border-color: #1e293b !important;
+      background-color: #0f172a !important;
+    }
+    body.dark-theme #focus-events-list .text-slate-705 {
+      color: #e2e8f0 !important;
+    }
+    body.dark-theme #focus-events-list .text-slate-500 {
+      color: #94a3b8 !important;
+    }
+    body.dark-theme #focus-events-list .bg-slate-50 {
+      background-color: #1e293b !important;
+    }
+    body.dark-theme #focus-events-list .bg-slate-100 {
+      background-color: #334155 !important;
+    }
+    body.dark-theme .dark-theme-credit {
+      color: #64748b !important;
+      border-color: #1e293b !important;
+    }
+  </style>
+</head>
+<body class="overflow-hidden h-screen select-none font-sans text-xs">
+
+  <div id="canvas-viewport" class="absolute top-0 left-0 right-0 bottom-24 overflow-hidden cursor-grab active:cursor-grabbing">
+    
+    <div id="grid-lines-container" class="absolute inset-0 pointer-events-none z-0"></div>
+
+    <div id="events-canvas" class="absolute inset-0 pointer-events-none z-10"></div>
+
+    <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-300 pointer-events-none z-20"></div>
+    <div id="central-focus-box" class="absolute top-[24px] left-1/2 transform -translate-x-1/2 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-4 text-[11px] z-30 w-[300px] pointer-events-auto panel-shadow">
+      <div class="text-center border-b border-slate-100 pb-1.5 mb-2 font-bold text-slate-500 uppercase tracking-widest text-[9px]">CENTER FOCUS AXIS</div>
+      <div class="text-center font-mono font-bold text-sm text-slate-900" id="focus-center-year">0 CE</div>
+      <div id="focus-events-list" class="mt-2 space-y-1.5 max-h-[120px] overflow-y-auto pr-1 text-left">
+        <div class="text-slate-400 text-center italic py-1">No intersections</div>
+      </div>
+      <button onclick="recenterTimeline()" class="mt-3 w-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-300 rounded-lg py-1.5 text-[10px] font-bold uppercase tracking-wider interactive-btn">RE-CENTER VIEW</button>
+    </div>
+
+    <div id="title-block" class="absolute top-[24px] left-[24px] bg-white/95 backdrop-blur-md border border-slate-250 rounded-xl p-4 w-[360px] z-30 panel-shadow">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-5 h-5 rounded-md bg-slate-900 text-white font-bold flex items-center justify-center text-[10px]">M</div>
+          <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Wingspan</h2>
+        </div>
+        <button id="title-collapse-toggle" onclick="toggleTitleBlock()" class="w-5 h-5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-700 interactive-btn">-</button>
+      </div>
+
+      <div id="title-expanded-content" class="space-y-3.5">
+        
+        <div>
+          <label class="block text-[9px] font-bold uppercase mb-1.5 text-slate-500 tracking-wider">Visible Timeline Paths</label>
+          <div class="relative w-full">
+            <button type="button" onclick="togglePathDropdown(event)" 
+              class="w-full bg-white border border-slate-300 rounded-lg p-2 text-left font-bold text-slate-700 flex justify-between items-center focus:outline-none select-none interactive-btn">
+              <span id="selected-paths-label" class="truncate pr-2">Select Paths...</span>
+              <span class="text-slate-500 text-[10px]">▼</span>
+            </button>
+            <div id="path-dropdown-options" class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg max-h-48 overflow-y-auto hidden z-50 p-2 space-y-1 panel-shadow-lg">
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-3">
+          <label class="block text-[9px] font-bold uppercase mb-1 text-slate-500 tracking-wider">Live File System Sync</label>
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg p-2 text-[10px] font-medium text-slate-650">
+            <span id="file-sync-status" class="truncate pr-2 font-bold">Not connected</span>
+            <button onclick="connectSaveFile()" id="file-sync-btn"
+              class="bg-white hover:bg-slate-105 text-slate-800 font-bold text-[9px] px-2 py-1 border border-slate-300 rounded-md interactive-btn uppercase whitespace-nowrap">
+              Link File
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="layout-mode-toggle" onclick="toggleLayoutMode()" 
+            class="w-full bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-bold py-2 border border-slate-300 rounded-lg tracking-wider uppercase interactive-btn">
+            Lanes Layout
+          </button>
+          <button id="layout-orientation-toggle" onclick="toggleMinimapOrientation()" 
+            class="w-full bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-bold py-2 border border-slate-300 rounded-lg tracking-wider uppercase interactive-btn">
+            Flip Orientation
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-[9px] font-bold uppercase mb-1.5 text-slate-500 tracking-wider">Snap Focus Bounds</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="snap-start" placeholder="e.g. -4.5 BYA" 
+              class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-slate-500">
+            <input type="text" id="snap-end" placeholder="e.g. Present" 
+              class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-slate-500">
+          </div>
+          <button onclick="applySnapBounds()" 
+            class="w-full mt-2 bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold py-2 rounded-lg tracking-wider uppercase interactive-btn">
+            SNAP ERA
+          </button>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <label class="block text-[9px] font-bold uppercase mb-1.5 text-slate-500 tracking-wider">Quick Add Event</label>
+          <form id="quick-add-form" onsubmit="handleQuickAdd(event)" class="space-y-2">
+            <input type="text" id="quick-title" placeholder="Event Title" required
+              class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-slate-500">
+            
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="quick-year-start" placeholder="Start (e.g. 1543 CE)" required
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-slate-500">
+              <input type="text" id="quick-year-end" placeholder="End (Optional)"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-slate-500">
+            </div>
+            
+            <div>
+              <label class="block text-[8px] font-bold uppercase mb-0.5 text-slate-500">Target Path</label>
+              <select id="quick-track" class="w-full bg-white border border-slate-300 rounded-lg p-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-slate-500">
+              </select>
+            </div>
+
+            <button type="submit" 
+              class="w-full mt-1 bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold py-2 rounded-lg tracking-wider uppercase interactive-btn">
+              INSERT EVENT
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="absolute bottom-6 right-24 flex items-center space-x-3.5 z-30">
+      <div class="flex items-center space-x-1.5 bg-white/95 border border-slate-200 rounded-lg px-2.5 py-2 panel-shadow select-none h-8">
+        <button onclick="performUndo()" id="undo-btn" disabled
+          class="text-[8px] font-bold tracking-wider uppercase text-slate-300 hover:text-slate-655 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          title="Undo Change (Ctrl+Z)">Undo</button>
+        <span class="text-slate-300 text-[8px] font-bold">/</span>
+        <button onclick="performRedo()" id="redo-btn" disabled
+          class="text-[8px] font-bold tracking-wider uppercase text-slate-300 hover:text-slate-655 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          title="Redo Change (Ctrl+Y)">Redo</button>
+      </div>
+      <button onclick="zoomTimeline(1.2)" 
+        class="w-8 h-8 bg-white/95 hover:bg-slate-105 text-slate-400 hover:text-slate-600 border border-slate-200 rounded-lg flex items-center justify-center panel-shadow text-xs font-bold interactive-btn"
+        title="Zoom Out">
+        －
+      </button>
+      <button onclick="zoomTimeline(0.8)" 
+        class="w-8 h-8 bg-white/95 hover:bg-slate-105 text-slate-400 hover:text-slate-600 border border-slate-200 rounded-lg flex items-center justify-center panel-shadow text-xs font-bold interactive-btn"
+        title="Zoom In">
+        ＋
+      </button>
+      <button onclick="toggleCommandCenter()" 
+        class="w-10 h-10 bg-white hover:bg-slate-105 text-slate-800 border border-slate-300 rounded-xl flex items-center justify-center panel-shadow text-xl font-bold interactive-btn"
+        title="[,&]">
+        +
+      </button>
+    </div>
+
+  </div>
+
+  <div id="bottom-minimap" class="absolute bottom-0 left-0 right-0 h-16 bg-white z-30 flex flex-col justify-between select-none border-t border-slate-200">
+    
+    <div id="minimap-resizer-h" class="absolute top-0 left-0 right-0 h-1.5 cursor-ns-resize bg-slate-200 hover:bg-slate-300 z-40 transition-colors"></div>
+    <div id="minimap-resizer-v" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-slate-200 hover:bg-slate-300 z-40 transition-colors hidden"></div>
+
+    <div class="relative w-full flex-1 overflow-hidden cursor-pointer" id="minimap-density-canvas" onclick="handleMinimapClick(event)">
+      <div id="minimap-axis-line" class="absolute bg-slate-400 pointer-events-none"></div>
+
+      <span id="arrow-start" class="absolute pointer-events-none font-bold text-[9px] text-slate-500"></span>
+      <span id="arrow-end" class="absolute pointer-events-none font-bold text-[9px] text-slate-500"></span>
+
+      <div id="minimap-viewport-slider" class="absolute border border-slate-500 bg-white/90 w-6 h-6 rounded flex items-center justify-center panel-shadow z-20 hover:border-slate-800 transition-colors">
+        <div id="minimap-slider-notch-h" class="w-[1.5px] h-3 bg-slate-700"></div>
+        <div id="minimap-slider-notch-v" class="w-3 h-[1px] bg-slate-700 hidden"></div>
+      </div>
+    </div>
+
+    <div id="minimap-meta-bar" class="h-6 flex justify-between items-center px-4 font-mono text-[9px] font-bold shrink-0 border-t border-slate-100 text-slate-600 select-none">
+      <span id="minimap-start-label">13.8 BYA</span>
+      <div class="flex items-center space-x-3">
+        <span class="tracking-widest uppercase">MICKEY-MAP</span>
+        <button onclick="toggleMinimapOrientation()" class="border border-slate-300 px-2 py-0.5 bg-white rounded text-[8px] hover:bg-slate-100 text-slate-700 font-bold interactive-btn">
+          SLAP VERTICAL
+        </button>
+      </div>
+      <span id="minimap-end-label">2026 CE</span>
+    </div>
+  </div>
+
+  <div id="command-center" class="fixed top-0 right-0 h-full w-[600px] bg-white border-l border-slate-200 z-40 transform translate-x-full transition-transform duration-300 ease-in-out flex">
+    
+    <div class="w-32 border-r border-slate-200 flex flex-col justify-between bg-slate-50/50 select-none">
+      <div class="flex flex-col">
+        <div class="p-3 border-b border-slate-250 font-bold text-[9px] uppercase tracking-wider text-center text-slate-500">[,&]</div>
+        <button onclick="switchTab('D')" id="tab-btn-D" class="tab-btn border-b border-slate-100 p-3 font-bold text-[9px] text-left hover:bg-white uppercase bg-white">Search</button>
+        <button onclick="switchTab('C')" id="tab-btn-C" class="tab-btn border-b border-slate-100 p-3 font-bold text-[9px] text-left hover:bg-white uppercase">Inspector</button>
+        <button onclick="switchTab('E')" id="tab-btn-E" class="tab-btn border-b border-slate-100 p-3 font-bold text-[9px] text-left hover:bg-white uppercase">Create</button>
+        <button onclick="switchTab('A')" id="tab-btn-A" class="tab-btn border-b border-slate-100 p-3 font-bold text-[9px] text-left hover:bg-white uppercase">Settings</button>
+        <button onclick="switchTab('B')" id="tab-btn-B" class="tab-btn border-b border-slate-100 p-3 font-bold text-[9px] text-left hover:bg-white uppercase">Portability</button>
+      </div>
+      <button onclick="toggleCommandCenter()" class="p-3 border-t border-slate-200 font-bold text-xs hover:bg-slate-100 uppercase bg-white text-center text-slate-700">[X] CLOSE</button>
+    </div>
+
+    <div class="flex-1 flex flex-col h-full overflow-hidden p-6 space-y-4">
+      
+      <div id="tab-panel-A" class="tab-panel space-y-4 hidden">
+        <h3 class="font-bold text-xs border-b border-slate-200 pb-1 uppercase text-slate-500 tracking-wider">GRID & ZOOM TUNING</h3>
+        
+        <div class="space-y-3.5 text-xs text-slate-700">
+          <div>
+            <label class="block font-bold mb-1">Grid Density Multiplier</label>
+            <input type="range" id="settings-grid-density" min="0.5" max="2" step="0.1" value="1" oninput="applySettings()"
+              class="w-full accent-slate-700 border border-slate-300 p-1 rounded bg-slate-50">
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Zoom Sensitivity</label>
+            <input type="range" id="settings-zoom-sensitivity" min="0.5" max="3" step="0.1" value="1" oninput="applySettings()"
+              class="w-full accent-slate-700 border border-slate-300 p-1 rounded bg-slate-50">
+          </div>
+          
+          <div>
+            <label class="block font-bold mb-1.5">Workspace Background Color</label>
+            <div id="settings-bg-options" class="flex space-x-2 items-center">
+            </div>
+          </div>
+          
+          <div class="pt-3 border-t border-slate-100">
+            <h4 class="font-bold text-[9px] uppercase text-slate-500 mb-2 tracking-wider">PATH HIERARCHY & REORDERING</h4>
+            <p class="text-[9px] text-slate-400 font-medium mb-2 uppercase leading-relaxed">
+              Organize parallel tracks. Use ▶ to nest a path under the one above, and ▲/▼ to shift orders.
+            </p>
+            <div id="settings-tracks-list" class="space-y-1.5 border border-slate-200 rounded-lg p-2 bg-slate-50/50 max-h-[180px] overflow-y-auto">
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 font-bold text-[10px] text-slate-500">
+            Notice: Background adjustments apply immediately and persist in local storage.
+          </div>
+          
+          <div class="text-[9px] text-slate-400 font-bold uppercase tracking-widest pt-3 border-t border-slate-100 text-center select-none dark-theme-credit">
+            designed by Manvik
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-panel-B" class="tab-panel space-y-4 hidden">
+        <h3 class="font-bold text-xs border-b border-slate-200 pb-1 uppercase text-slate-500 tracking-wider">JSON MATRIX EXCHANGE</h3>
+        <p class="text-xs text-slate-500 font-medium">Export and import timeline data structures. Files download as standard JSON matrices.</p>
+        
+        <div class="space-y-3">
+          <div class="text-[9px] font-bold uppercase text-slate-500 mb-1 tracking-wider">Export Selection:</div>
+          <button onclick="exportJSONAll()" 
+            class="w-full bg-slate-50 hover:bg-slate-105 text-slate-700 font-bold text-[10px] py-2.5 border border-slate-200 rounded-lg interactive-btn uppercase">
+            Export Entire Workspace
+          </button>
+          <button onclick="exportJSONSelected()" 
+            class="w-full bg-slate-50 hover:bg-slate-105 text-slate-700 font-bold text-[10px] py-2.5 border border-slate-200 rounded-lg interactive-btn uppercase">
+            Export Selected Paths Only
+          </button>
+          
+          <div class="text-[9px] font-bold uppercase text-slate-500 mt-3 mb-1 tracking-wider">Workspace Import (Merge Mode):</div>
+          <button onclick="triggerImport()" 
+            class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 border border-slate-350 rounded-lg interactive-btn uppercase">
+            Import & Merge JSON Data
+          </button>
+          <input type="file" id="json-import-input" class="hidden" accept=".json" onchange="handleJSONImport(event)">
+
+        </div>
+      </div>
+
+      <div id="tab-panel-C" class="tab-panel flex flex-col h-full overflow-hidden hidden">
+        <h3 class="font-bold text-xs border-b border-slate-200 pb-1 uppercase mb-3 shrink-0 text-slate-500 tracking-wider">DATA MATRIX INSPECTOR</h3>
+        
+        <div class="flex items-center space-x-3 mb-2 shrink-0">
+          <label class="text-[10px] font-bold uppercase whitespace-nowrap text-slate-500">Path:</label>
+          <div class="flex-1 flex items-center space-x-1.5 min-w-0">
+            <select id="inspector-track-select" onchange="refreshInspector()"
+              class="flex-1 bg-white border border-slate-300 rounded-lg p-1.5 text-xs font-bold uppercase focus:outline-none text-slate-700 truncate"></select>
+            <button type="button" onclick="startPathRename()" id="inspector-rename-pencil"
+              class="w-7 h-7 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center justify-center interactive-btn shrink-0"
+              title="Rename Path">
+              ✏️
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-3 shrink-0">
+          <div class="flex items-center space-x-2">
+            <label class="text-[10px] font-bold uppercase whitespace-nowrap text-slate-500">Color:</label>
+            <div id="inspector-path-colors" class="flex space-x-1.5 items-center">
+            </div>
+          </div>
+          <button type="button" onclick="deleteEntireTimeline()"
+            class="bg-red-55 hover:bg-red-100 text-red-600 font-bold text-[9px] px-2 py-1 border border-red-200/30 rounded-lg interactive-btn uppercase">
+            Delete Path
+          </button>
+        </div>
+
+        <div class="flex-1 flex overflow-hidden gap-4 min-h-0">
+          <div id="inspector-events-list" class="w-1/2 border border-slate-200 rounded-lg bg-slate-50/50 overflow-y-auto p-2 space-y-1">
+          </div>
+
+          <form id="inspector-edit-form" onsubmit="saveInspectorEvent(event)" class="w-1/2 border border-slate-200 rounded-lg bg-white p-3 overflow-y-auto space-y-3 text-[11px] font-bold text-slate-700">
+            <input type="hidden" id="edit-id">
+            
+            <div>
+              <label class="block uppercase text-[9px] text-slate-500 mb-1">Event Title</label>
+              <input type="text" id="edit-title" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 focus:outline-none">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block uppercase text-[9px] text-slate-500 mb-1">Start Year</label>
+                <input type="text" id="edit-year" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 focus:outline-none">
+              </div>
+              <div>
+                <label class="block uppercase text-[9px] text-slate-500 mb-1">End Year</label>
+                <input type="text" id="edit-year-end" placeholder="Optional" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 focus:outline-none">
+              </div>
+            </div>
+
+            <div>
+              <label class="block uppercase text-[9px] text-slate-500 mb-1">Context Notes</label>
+              <textarea id="edit-desc" rows="4" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-1.5 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-slate-200">
+              <button type="submit" 
+                class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] py-2 rounded-lg interactive-btn uppercase">
+                Save Modifications
+              </button>
+              <button type="button" onclick="deleteInspectorEvent()"
+                class="w-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg py-1.5 interactive-btn uppercase">
+                Delete Event
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="tab-panel-D" class="tab-panel space-y-4">
+        <h3 class="font-bold text-xs border-b border-slate-200 pb-1 uppercase text-slate-500 tracking-wider">SEARCH ENGINE</h3>
+        <div class="flex space-x-2">
+          <input type="text" id="search-input" placeholder="Search keywords or dates..." oninput="handleSearch()"
+            class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold focus:outline-none focus:border-slate-500">
+        </div>
+        <div id="search-results" class="border border-slate-200 rounded-lg max-h-[300px] overflow-y-auto bg-slate-50 p-2 space-y-1.5">
+          <div class="text-slate-500 text-xs italic text-center py-4">Begin typing to filter database...</div>
+        </div>
+      </div>
+
+      <div id="tab-panel-E" class="tab-panel space-y-4 hidden">
+        <h3 class="font-bold text-xs border-b border-slate-200 pb-1 uppercase text-slate-500 tracking-wider">NEW TIMELINE SWIMLANE</h3>
+        <p class="text-xs text-slate-500 font-medium">Register a new cross-disciplinary path.</p>
+        
+        <form onsubmit="handleCreateTrack(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-700">Path / Swimlane Name</label>
+            <input type="text" id="create-track-name" placeholder="e.g. Sociology" required
+              class="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs font-bold focus:outline-none focus:border-slate-500">
+          </div>
+          
+          <div>
+            <label class="block text-xs font-bold mb-1.5 text-slate-700">Choose Path Color</label>
+            <div id="create-path-colors" class="flex space-x-1.5 items-center">
+            </div>
+          </div>
+
+          <button type="submit" 
+            class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2 rounded-lg interactive-btn uppercase">
+            Create Path
+          </button>
+        </form>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div id="event-modal" class="fixed inset-0 bg-slate-900/10 backdrop-blur-sm z-50 flex items-center justify-center hidden" onclick="handleModalOuterClick(event)">
+    <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md panel-shadow-lg" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-4">
+        <span id="modal-track" class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">PATH</span>
+        <button onclick="closeModal()" class="font-bold text-slate-400 hover:text-slate-600 px-2 text-xs">[X] CLOSE</button>
+      </div>
+      <div class="space-y-4">
+        <h3 id="modal-title" class="text-sm font-bold uppercase leading-tight text-slate-800">EVENT TITLE</h3>
+        <div id="modal-year" class="text-[10px] font-bold text-slate-500 font-mono">YEAR</div>
+        <p id="modal-desc" class="text-xs leading-relaxed border border-slate-200 rounded-lg p-3 bg-slate-50/50 text-slate-750 whitespace-pre-line max-h-48 overflow-y-auto">Context notes...</p>
+      </div>
+      <div class="flex justify-between items-center border-t border-slate-200 pt-4 mt-6">
+        <div class="flex space-x-2">
+          <button id="modal-focus-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-lg interactive-btn uppercase">
+            FOCUS EVENT
+          </button>
+          <button id="modal-hide-btn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2 rounded-lg interactive-btn uppercase">
+            HIDE EVENT
+          </button>
+        </div>
+        <button onclick="closeModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2 rounded-lg interactive-btn uppercase">
+          CLOSE
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="alert-banner" class="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-50 bg-slate-900 border border-slate-800 rounded-xl px-5 py-3 font-medium text-white text-xs panel-shadow select-none pointer-events-none opacity-0 translate-y-4 transition-all duration-300 flex items-center space-x-2.5">
+    <span class="bg-white/20 text-white rounded w-4 h-4 flex items-center justify-center font-bold text-[9px]">!</span>
+    <span id="alert-message">System message loaded</span>
+  </div>
+
+  <script>
+    const TRACK_PALETTES = [
+      { name: "Rust", bg: "bg-[#e57373]", text: "text-black", border: "border-black", hex: "#e57373" },
+      { name: "Orange", bg: "bg-[#ffb74d]", text: "text-black", border: "border-black", hex: "#ffb74d" },
+      { name: "Yellow", bg: "bg-[#ffd54f]", text: "text-black", border: "border-black", hex: "#ffd54f" },
+      { name: "Green", bg: "bg-[#81c784]", text: "text-black", border: "border-black", hex: "#81c784" },
+      { name: "Blue", bg: "bg-[#4fc3f7]", text: "text-black", border: "border-black", hex: "#4fc3f7" },
+      { name: "Purple", bg: "bg-[#ba68c8]", text: "text-white", border: "border-black", hex: "#ba68c8" },
+      { name: "Brown", bg: "bg-[#a1887f]", text: "text-white", border: "border-black", hex: "#a1887f" },
+      { name: "Slate", bg: "bg-[#90a4ae]", text: "text-black", border: "border-black", hex: "#90a4ae" }
+    ];
+
+    const DEFAULT_EVENTS = [
+      { id: "c1", title: "The Big Bang", year: -13800000000, track: "Cosmology & Deep Time", description: "The birth of the universe from an initial gravitational singularity." },
+      { id: "c2", title: "Milky Way Galaxy Forms", year: -13600000000, track: "Cosmology & Deep Time", description: "Milky Way forms from primordial gas accretion." },
+      { id: "c3", title: "Sun & Solar System Form", year: -4500000000, track: "Cosmology & Deep Time", description: "Solar nebula collapses to form our sun and protoplanetary disk." },
+      { id: "c4", title: "Late Heavy Bombardment", year: -4100000000, yearEnd: -3800000000, track: "Cosmology & Deep Time", description: "Intense meteoritic bombardment pummels the early terrestrial planets." },
+      { id: "b1", title: "First Microbial Life", year: -3700000000, track: "Biology & Geology", description: "Oldest fossilized stromatolite structures show signs of bacterial life." },
+      { id: "b2", title: "Great Oxidation Event", year: -2400000000, yearEnd: -2000000000, track: "Biology & Geology", description: "Cyanobacteria produce oxygen, causing ecological changes and atmospheric evolution." },
+      { id: "b3", title: "Cambrian Explosion", year: -541000000, yearEnd: -530000000, track: "Biology & Geology", description: "Rapid evolutionary radiation of animal phyla in marine ecosystems." },
+      { id: "b4", title: "Homo Sapiens Emerge", year: -300000, track: "Biology & Geology", description: "Rise of anatomically modern humans in East Africa." },
+      { id: "u1", title: "Declaration of Independence", year: 1776, track: "US History", description: "Thirteen American colonies declare independence from the British crown." },
+      { id: "u2", title: "American Civil War", year: 1861, yearEnd: 1865, track: "US History", description: "Internal war between the Union and the Confederacy over states' rights and slavery." },
+      { id: "u3", title: "The Great Depression", year: 1929, yearEnd: 1939, track: "US History", description: "Severe global economic downturn initiated by the stock market crash." },
+      { id: "u4", title: "Apollo 11 Moon Landing", year: 1969, track: "US History", description: "Neil Armstrong becomes the first human to step onto the lunar surface." },
+      { id: "ch1", title: "Discovery of Oxygen", year: 1774, track: "Chemistry Achievements", description: "Joseph Priestley isolates oxygen, ending phlogiston theory dominance." },
+      { id: "ch2", title: "Dalton's Atomic Theory", year: 1803, track: "Chemistry Achievements", description: "John Dalton establishes the physical framework for chemical atoms." },
+      { id: "ch3", title: "Mendeleev's Periodic Table", year: 1869, track: "Chemistry Achievements", description: "Dmitri Mendeleev organizes elements by atomic mass, predicting undiscovered ones." },
+      { id: "ch4", title: "Discovery of the Electron", year: 1897, track: "Chemistry Achievements", description: "J.J. Thomson discovers the first subatomic particle." },
+      { id: "ch5", title: "DNA Double Helix Structure", year: 1953, track: "Chemistry Achievements", description: "Watson, Crick, and Franklin define the double-helix geometry." },
+      { id: "p1", title: "Socrates Execution", year: -399, track: "Philosophy & Arts", description: "Trial and execution of Socrates in Athens establishing Western ethics." },
+      { id: "p2", title: "Gutenberg Printing Press", year: 1440, track: "Philosophy & Arts", description: "Johannes Gutenberg develops metal movable type, initiating global information flow." },
+      { id: "p3", title: "Shakespeare writes Hamlet", year: 1603, track: "Philosophy & Arts", description: "William Shakespeare publishes his milestone tragedy." },
+      { id: "p4", title: "Theory of Relativity", year: 1905, track: "Philosophy & Arts", description: "Albert Einstein publishes papers on special relativity and the photoelectric effect." }
+    ];
+
+    let events = [];
+    let trackColors = {}; 
+    let activeTracks = []; 
+    let registeredTracks = [];
+    let layoutMode = "parallel"; 
+
+    let fileHandle = null;
+
+    let undoStack = [];
+    let redoStack = [];
+    const MAX_UNDO_STACK = 50;
+    let isUndoing = false; 
+    let isRedoing = false; 
+    
+    let centerYear = 0; 
+    let yearsPerPixel = 1; 
+    let verticalScrollY = 0; 
+    const trackHeight = 110; 
+    
+    let zoomSensitivity = 1;
+    let gridDensityMultiplier = 1;
+
+    const BG_COLORS = [
+      { name: "White", hex: "#ffffff", class: "bg-white border-slate-300" },
+      { name: "Cream", hex: "#fafaf9", class: "bg-[#fafaf9] border-slate-200" },
+      { name: "Slate", hex: "#f8fafc", class: "bg-[#f8fafc] border-slate-200" },
+      { name: "Ice", hex: "#f0f9ff", class: "bg-[#f0f9ff] border-slate-200" },
+      { name: "Mint", hex: "#f6fdf9", class: "bg-[#f6fdf9] border-slate-200" },
+      { name: "Dark", hex: "#0f172a", class: "bg-slate-900 border-slate-700" }
+    ];
+    let activeBgColor = "#ffffff";
+
+    let minimapMode = "horizontal"; 
+    let minimapHeight = 64; 
+    let minimapWidth = 100;  
+
+    const STORAGE_KEY = "wingspan_timeline_v3";
+
+    const viewport = document.getElementById("canvas-viewport");
+    const gridLinesContainer = document.getElementById("grid-lines-container");
+    const eventsCanvas = document.getElementById("events-canvas");
+    const focusCenterYearLabel = document.getElementById("focus-center-year");
+    const focusEventsList = document.getElementById("focus-events-list");
+    const minimapSlider = document.getElementById("minimap-viewport-slider");
+    const minimapCanvas = document.getElementById("minimap-density-canvas");
+    const bottomMinimap = document.getElementById("bottom-minimap");
+    
+    window.addEventListener("DOMContentLoaded", () => {
+      loadLocalStorage();
+      initEvents();
+      autoFitActiveTimeline();
+
+      refreshAllTrackDropdowns();
+      refreshInspector();
+      refreshTrackSettingsList();
+      refreshInspectorColors();
+      refreshCreateTrackColors();
+      refreshSettingsBgColors();
+      
+      const searchInput = document.getElementById("search-input");
+      if (searchInput) {
+        searchInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            const query = e.target.value.trim();
+            if (!query) return;
+
+            const parsedYear = parseYearString(query);
+            if (parsedYear !== null && !isNaN(parsedYear)) {
+              centerYear = parsedYear;
+              yearsPerPixel = Math.max(0.001, Math.min(100, yearsPerPixel));
+              verticalScrollY = 0;
+              renderAll();
+              showAlert(`Snapped view to Year: ${formatYearVal(parsedYear)}`);
+              toggleCommandCenter();
+              return;
+            }
+
+            const qLower = query.toLowerCase();
+            const matchingEvent = events.find(ev => {
+              return ev.title.toLowerCase().includes(qLower) ||
+                     (ev.description && ev.description.toLowerCase().includes(qLower));
+            });
+            if (matchingEvent) {
+              focusEvent(matchingEvent.id);
+              toggleCommandCenter();
+            } else {
+              showAlert("No date or matching event found.");
+            }
+          }
+        });
+      }
+
+      initFileSystemSync();
+      pushToUndoStack();
+
+      adjustViewportDimensions();
+      renderAll();
+    });
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY) {
+        loadLocalStorage();
+        initEvents();
+        refreshAllTrackDropdowns();
+        refreshInspector();
+        renderAll();
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const isInput = document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA';
+      if (isInput) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          performRedo();
+        } else {
+          performUndo();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        performRedo();
+      }
+    });
+
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragStartCenterYear = 0;
+    let dragStartScrollY = 0;
+
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest("button, input, select, textarea, #title-block, #command-center, #event-modal, #central-focus-box")) return;
+      
+      isDragging = true;
+      viewport.classList.remove("cursor-grab");
+      viewport.classList.add("cursor-grabbing");
+      
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragStartCenterYear = centerYear;
+      dragStartScrollY = verticalScrollY;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+
+      centerYear = dragStartCenterYear - dx * yearsPerPixel;
+      verticalScrollY = dragStartScrollY - dy;
+      
+      clampVerticalScroll();
+      renderAll();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (isDragging) {
+        isDragging = false;
+        viewport.classList.remove("cursor-grabbing");
+        viewport.classList.add("cursor-grab");
+        saveLocalStorage();
+      }
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      if (e.target.closest("#title-block, #command-center, #event-modal, #central-focus-box")) return;
+      e.preventDefault();
+
+      const rect = viewport.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+
+      const mouseYear = centerYear + (mouseX - rect.width / 2) * yearsPerPixel;
+      
+      const sens = zoomSensitivity || 1;
+      const baseZoom = e.deltaY > 0 ? 1.18 : 0.82;
+      let zoomFactor;
+      if (e.deltaY > 0) {
+        zoomFactor = 1 + (baseZoom - 1) * sens;
+      } else {
+        zoomFactor = 1 - (1 - baseZoom) * sens;
+      }
+      
+      yearsPerPixel = Math.max(1e-7, Math.min(2e8, yearsPerPixel * zoomFactor));
+      centerYear = mouseYear - (mouseX - rect.width / 2) * yearsPerPixel;
+      
+      renderAll();
+      saveLocalStorage();
+    }, { passive: false });
+
+    window.addEventListener("resize", () => {
+      renderAll();
+    });
+
+    function loadLocalStorage() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          events = parsed.events || [];
+          trackColors = parsed.trackColors || {};
+          activeTracks = parsed.activeTracks || [];
+          registeredTracks = parsed.registeredTracks || [];
+          layoutMode = parsed.layoutMode || "parallel";
+          
+          zoomSensitivity = parsed.zoomSensitivity || 1;
+          gridDensityMultiplier = parsed.gridDensityMultiplier || 1;
+          activeBgColor = parsed.activeBgColor || "#ffffff";
+          
+          minimapMode = parsed.minimapMode || "horizontal";
+          minimapHeight = parsed.minimapHeight || 64;
+          minimapWidth = parsed.minimapWidth || 100;
+        } catch (e) {
+          console.error("Local storage error, reverting to defaults", e);
+          events = [];
+        }
+      }
+
+      const vp = document.getElementById("canvas-viewport");
+      if (vp) {
+        vp.style.backgroundColor = activeBgColor;
+        if (activeBgColor === "#0f172a") {
+          vp.style.backgroundImage = "radial-gradient(rgba(255,255,255,0.15) 1.5px, transparent 1.5px)";
+          document.body.classList.add("dark-theme");
+        } else {
+          vp.style.backgroundImage = "radial-gradient(#cbd5e1 1.5px, transparent 1.5px)";
+          document.body.classList.remove("dark-theme");
+        }
+      }
+
+      if (!events || events.length === 0) {
+        events = JSON.parse(JSON.stringify(DEFAULT_EVENTS));
+      }
+
+      if (!registeredTracks || registeredTracks.length === 0) {
+        registeredTracks = [...new Set(events.map(e => e.track))].sort();
+      }
+
+      const validActive = activeTracks.filter(t => registeredTracks.includes(t));
+      if (validActive.length === 0) {
+        activeTracks = [...registeredTracks];
+      } else {
+        activeTracks = validActive;
+      }
+
+      const gridDensInput = document.getElementById("settings-grid-density");
+      if (gridDensInput) gridDensInput.value = gridDensityMultiplier;
+      
+      const zoomSensInput = document.getElementById("settings-zoom-sensitivity");
+      if (zoomSensInput) zoomSensInput.value = zoomSensitivity;
+
+      syncLayoutModeButtonVisual();
+    }
+
+    function saveLocalStorage() {
+      const payload = {
+        events,
+        trackColors,
+        activeTracks,
+        registeredTracks,
+        layoutMode,
+        zoomSensitivity,
+        gridDensityMultiplier,
+        activeBgColor,
+        minimapMode,
+        minimapHeight,
+        minimapWidth
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      
+      pushToUndoStack();
+      saveToFile();
+    }
+
+    function initEvents() {
+      const validActive = activeTracks.filter(t => registeredTracks.includes(t));
+      if (validActive.length === 0) {
+        activeTracks = [...registeredTracks];
+      } else {
+        activeTracks = validActive;
+      }
+      
+      registeredTracks.forEach((track, i) => {
+        if (!trackColors[track]) {
+          trackColors[track] = TRACK_PALETTES[i % TRACK_PALETTES.length];
+        }
+      });
+    }
+
+    function autoFitActiveTimeline() {
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track) && !e.hidden);
+      
+      if (visibleEvents.length === 0) {
+        centerYear = 0;
+        yearsPerPixel = 1;
+        return;
+      }
+
+      let minYear = Infinity;
+      let maxYear = -Infinity;
+
+      visibleEvents.forEach(e => {
+        if (e.year < minYear) minYear = e.year;
+        if (e.year > maxYear) maxYear = e.year;
+        if (e.yearEnd !== undefined) {
+          if (e.yearEnd < minYear) minYear = e.yearEnd;
+          if (e.yearEnd > maxYear) maxYear = e.yearEnd;
+        }
+      });
+
+      if (minYear === maxYear) {
+        centerYear = minYear;
+        yearsPerPixel = 1;
+      } else {
+        centerYear = (minYear + maxYear) / 2;
+        const rect = viewport.getBoundingClientRect();
+        const drawWidth = rect.width > 0 ? rect.width * 0.75 : 800;
+        yearsPerPixel = (maxYear - minYear) / drawWidth;
+      }
+      verticalScrollY = 0;
+    }
+
+    function recenterTimeline() {
+      autoFitActiveTimeline();
+      renderAll();
+      saveLocalStorage();
+      showAlert("Recentered focus on active events.");
+    }
+
+    function toggleTrackCheck(trackName) {
+      const idx = activeTracks.indexOf(trackName);
+      const isChecking = idx === -1;
+      
+      const children = registeredTracks.filter(t => trackColors[t] && trackColors[t].parent === trackName);
+      
+      if (isChecking) {
+        activeTracks.push(trackName);
+        children.forEach(c => {
+          if (!activeTracks.includes(c)) activeTracks.push(c);
+        });
+      } else {
+        activeTracks = activeTracks.filter(t => t !== trackName);
+        children.forEach(c => {
+          activeTracks = activeTracks.filter(t => t !== c);
+        });
+      }
+
+      autoFitActiveTimeline();
+
+      refreshPathsLabel();
+      adjustViewportDimensions();
+      renderAll();
+      saveLocalStorage();
+      refreshPathsDropdown();
+      refreshTrackSettingsList();
+    }
+
+    function toggleLayoutMode() {
+      layoutMode = layoutMode === "parallel" ? "integrated" : "parallel";
+      syncLayoutModeButtonVisual();
+      verticalScrollY = 0;
+      renderAll();
+      saveLocalStorage();
+    }
+
+    function syncLayoutModeButtonVisual() {
+      const btn = document.getElementById("layout-mode-toggle");
+      if (layoutMode === "parallel") {
+        btn.textContent = "Parallel Lanes";
+      } else {
+        btn.textContent = "Integrated Overlay";
+      }
+    }
+
+    function adjustViewportDimensions() {
+      const viewportEl = document.getElementById("canvas-viewport");
+      const minimap = document.getElementById("bottom-minimap");
+      const resizerH = document.getElementById("minimap-resizer-h");
+      const resizerV = document.getElementById("minimap-resizer-v");
+      const notchH = document.getElementById("minimap-slider-notch-h");
+      const notchV = document.getElementById("minimap-slider-notch-v");
+      const metaBar = document.getElementById("minimap-meta-bar");
+
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track));
+      
+      let dbMin = 0;
+      let dbMax = 2026;
+      
+      if (visibleEvents.length > 0) {
+        dbMin = Infinity;
+        dbMax = -Infinity;
+        visibleEvents.forEach(e => {
+          if (e.year < dbMin) dbMin = e.year;
+          if (e.year > dbMax) dbMax = e.year;
+          if (e.yearEnd !== undefined) {
+            if (e.yearEnd < dbMin) dbMin = e.yearEnd;
+            if (e.yearEnd > dbMax) dbMax = e.yearEnd;
+          }
+        });
+        
+        const range = dbMax - dbMin;
+        const padding = range === 0 ? 50 : range * 0.05;
+        dbMin -= padding;
+        dbMax += padding;
+      }
+
+      if (minimapMode === "horizontal") {
+        viewportEl.style.bottom = `${minimapHeight}px`;
+        viewportEl.style.right = `0px`;
+        viewportEl.style.left = `0px`;
+        
+        minimap.className = "fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30 flex flex-col justify-between select-none";
+        minimap.style.height = `${minimapHeight}px`;
+        minimap.style.width = "auto";
+        minimap.style.top = "auto";
+        minimap.style.left = "0px";
+        minimap.style.right = "0px";
+        
+        resizerH.classList.remove("hidden");
+        resizerV.classList.add("hidden");
+        notchH.classList.remove("hidden");
+        notchV.classList.add("hidden");
+        
+        metaBar.className = "h-6 flex justify-between items-center px-4 font-mono text-[9px] font-bold border-t border-slate-100 w-full shrink-0 text-slate-600 select-none";
+        metaBar.innerHTML = `
+          <span id="minimap-start-label">${formatYearVal(dbMin)}</span>
+          <div class="flex items-center space-x-3">
+            <span class="tracking-widest uppercase">MICKEY-MAP</span>
+            <button onclick="toggleMinimapOrientation()" class="border border-slate-355 px-1.5 py-0.5 bg-white rounded text-[8px] hover:bg-slate-100 text-slate-700 font-bold interactive-btn">
+              SLAP VERTICAL
+            </button>
+          </div>
+          <span id="minimap-end-label">${formatYearVal(dbMax)}</span>
+        `;
+      } else {
+        viewportEl.style.bottom = `0px`;
+        viewportEl.style.right = `${minimapWidth}px`;
+        viewportEl.style.left = `0px`;
+        
+        minimap.className = "fixed right-0 top-0 bottom-0 bg-white border-l border-slate-200 z-30 flex flex-row justify-between select-none";
+        minimap.style.width = `${minimapWidth}px`;
+        minimap.style.height = "auto";
+        minimap.style.left = "auto";
+        minimap.style.top = "0px";
+        minimap.style.bottom = "0px";
+        
+        resizerH.classList.add("hidden");
+        resizerV.classList.remove("hidden");
+        notchH.classList.add("hidden");
+        notchV.classList.remove("hidden");
+        
+        metaBar.className = "flex flex-col justify-between items-center py-6 font-mono text-[9px] font-bold border-l border-slate-200 h-full w-16 shrink-0 text-slate-650 select-none relative";
+        metaBar.innerHTML = `
+          <button onclick="toggleMinimapOrientation()" class="border border-slate-300 px-2 py-1 bg-white rounded text-[8px] hover:bg-slate-100 text-slate-700 font-bold interactive-btn mb-4 whitespace-nowrap">
+            HORIZ
+          </button>
+          <span id="minimap-start-label" class="mb-8">${formatYearVal(dbMin)}</span>
+          
+          <div class="flex-1 flex items-center justify-center relative w-full overflow-visible min-h-0">
+            <div class="absolute transform -rotate-90 whitespace-nowrap text-[8px] tracking-widest font-bold text-slate-500 uppercase select-none" style="width: 240px; text-align: center;">
+              MICKEY-MAP
+            </div>
+          </div>
+          <span id="minimap-end-label" class="mt-8">${formatYearVal(dbMax)}</span>
+        `;
+      }
+
+      const orientBtn = document.getElementById("layout-orientation-toggle");
+      if (orientBtn) {
+        orientBtn.textContent = minimapMode === "horizontal" ? "ORIENT: RIGHT DOCK" : "ORIENT: BOTTOM DOCK";
+      }
+    }
+
+    function toggleMinimapOrientation() {
+      minimapMode = minimapMode === "horizontal" ? "vertical" : "horizontal";
+      adjustViewportDimensions();
+      renderAll();
+      saveLocalStorage();
+    }
+
+    function renderAll() {
+      const rect = viewport.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      renderGridTicks(w, h);
+      renderEvents(w, h);
+      renderMinimap(w, h);
+      renderCenterFocusIntersections(w);
+    }
+
+    function renderGridTicks(w, h) {
+      const leftYear = centerYear - (w / 2) * yearsPerPixel;
+      const rightYear = centerYear + (w / 2) * yearsPerPixel;
+      const span = rightYear - leftYear;
+      
+      const tickInterval = getNiceTickInterval(span);
+      const firstTick = Math.ceil(leftYear / tickInterval) * tickInterval;
+
+      const isDark = activeBgColor === "#0f172a";
+      const lineClass = isDark ? "border-slate-800" : "border-slate-200";
+      const labelClass = isDark ? "text-slate-400 bg-slate-900/90" : "text-slate-500 bg-white/90";
+
+      let html = "";
+      for (let t = firstTick; t <= rightYear; t += tickInterval) {
+        const x = w / 2 + (t - centerYear) / yearsPerPixel;
+        
+        html += `
+          <div class="absolute top-0 bottom-0 border-l border-dashed ${lineClass}" style="left: ${x}px;">
+            <span class="absolute bottom-6 left-2 font-mono text-[9px] font-bold ${labelClass} px-1 rounded select-none">
+              ${formatYearVal(t)}
+            </span>
+          </div>
+        `;
+      }
+      gridLinesContainer.innerHTML = html;
+    }
+
+    function renderEvents(w, h) {
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track));
+
+      eventsCanvas.innerHTML = "";
+
+      const isDark = activeBgColor === "#0f172a";
+      const rowBorderClass = isDark ? "border-slate-800" : "border-slate-200";
+      const labelTextClass = isDark ? "text-slate-400" : "text-slate-500";
+
+      if (layoutMode === "parallel") {
+        const eventTracks = [...new Set(visibleEvents.map(e => e.track))];
+        const currentActiveTracks = registeredTracks.filter(t => activeTracks.includes(t) && eventTracks.includes(t));
+        eventTracks.forEach(t => {
+          if (!currentActiveTracks.includes(t) && activeTracks.includes(t)) {
+            currentActiveTracks.push(t);
+          }
+        });
+
+        const trackHeights = currentActiveTracks.map(t => {
+          const isParent = registeredTracks.some(tc => trackColors[tc] && trackColors[tc].parent === t);
+          return isParent ? 45 : trackHeight;
+        });
+        const totalActiveHeight = trackHeights.reduce((a, b) => a + b, 0);
+
+        let rowYStart = h / 2 - totalActiveHeight / 2 - verticalScrollY;
+
+        currentActiveTracks.forEach((track, trackIdx) => {
+          const trackHeightVal = trackHeights[trackIdx];
+          const isParent = registeredTracks.some(tc => trackColors[tc] && trackColors[tc].parent === track);
+          const hasParent = trackColors[track] && trackColors[track].parent;
+          
+          const trackEvents = visibleEvents.filter(e => e.track === track).sort((a,b) => a.year - b.year);
+          const palette = trackColors[track] || TRACK_PALETTES[0];
+
+          const rowEl = document.createElement("div");
+          const bgHighlight = isParent ? (isDark ? "bg-slate-900/40" : "bg-slate-50/70") : "";
+          rowEl.className = `absolute left-0 right-0 border-b ${rowBorderClass} pointer-events-auto select-none z-10 ${bgHighlight}`;
+          rowEl.style.top = `${rowYStart}px`;
+          rowEl.style.height = `${trackHeightVal}px`;
+          
+          const labelPadding = hasParent ? "left-[64px]" : "left-10";
+          const parentConnector = hasParent ? `<span class="text-slate-350 mr-1.5 select-none text-[9px] font-normal">└─</span>` : "";
+          const labelStyle = isParent ? "text-slate-700 font-extrabold text-[9px]" : `${labelTextClass} text-[8px] font-bold`;
+
+          rowEl.innerHTML = `
+            <div class="absolute ${labelPadding} top-2 ${labelStyle} tracking-widest uppercase z-20">
+              ${parentConnector}${escapeHTML(track)}
+            </div>
+          `;
+          eventsCanvas.appendChild(rowEl);
+
+          if (!isParent) {
+            const levels = [];
+            const bufferPixels = 160;
+
+            trackEvents.forEach(e => {
+              const xStart = w / 2 + (e.year - centerYear) / yearsPerPixel;
+              const xEnd = e.yearEnd !== undefined ? w / 2 + (e.yearEnd - centerYear) / yearsPerPixel : xStart;
+
+              let assignedLevel = 0;
+              let levelFound = false;
+
+              for (let l = 0; l < levels.length; l++) {
+                if (xStart > levels[l] + bufferPixels) {
+                  levels[l] = xEnd;
+                  assignedLevel = l;
+                  levelFound = true;
+                  break;
+                }
+              }
+              if (!levelFound) {
+                levels.push(xEnd);
+                assignedLevel = levels.length - 1;
+              }
+
+              renderSingleEventNode(e, xStart, xEnd, rowYStart + 35 + assignedLevel * 30, palette);
+            });
+          }
+
+          rowYStart += trackHeightVal;
+        });
+      } else {
+        const sortedEvents = [...visibleEvents].sort((a, b) => a.year - b.year);
+        const levels = [];
+        const bufferPixels = 180;
+        const middleY = h / 2;
+
+        const baseline = document.createElement("div");
+        baseline.className = `absolute left-0 right-0 border-b ${rowBorderClass} pointer-events-none z-10`;
+        baseline.style.top = `${middleY}px`;
+        eventsCanvas.appendChild(baseline);
+
+        sortedEvents.forEach(e => {
+          const palette = trackColors[e.track] || TRACK_PALETTES[0];
+          const xStart = w / 2 + (e.year - centerYear) / yearsPerPixel;
+          const xEnd = e.yearEnd !== undefined ? w / 2 + (e.yearEnd - centerYear) / yearsPerPixel : xStart;
+
+          let assignedLevel = 0;
+          let levelFound = false;
+
+          for (let l = 0; l < levels.length; l++) {
+            if (xStart > levels[l] + bufferPixels) {
+              levels[l] = xEnd;
+              assignedLevel = l;
+              levelFound = true;
+              break;
+            }
+          }
+          if (!levelFound) {
+            levels.push(xEnd);
+            assignedLevel = levels.length - 1;
+          }
+
+          const levelSign = assignedLevel % 2 === 0 ? -1 : 1;
+          const levelOffset = Math.floor(assignedLevel / 2) + 1;
+          const yPosition = middleY + levelSign * (levelOffset * 40);
+
+          renderSingleEventNode(e, xStart, xEnd, yPosition, palette);
+        });
+      }
+    }
+
+    function renderSingleEventNode(event, xStart, xEnd, y, palette) {
+      const nodeWrapper = document.createElement("div");
+      nodeWrapper.className = "absolute pointer-events-auto cursor-pointer z-20 group";
+      nodeWrapper.style.top = `${y}px`;
+      
+      nodeWrapper.onclick = (evt) => {
+        evt.stopPropagation();
+        openModal(event.id);
+      };
+
+      if (event.hidden) {
+        nodeWrapper.style.opacity = "0.35";
+        nodeWrapper.style.filter = "grayscale(100%)";
+      }
+
+      const isDark = activeBgColor === "#0f172a";
+      const cardBgClass = isDark ? "bg-slate-900 text-slate-100 border-slate-800" : "bg-white text-slate-800 border-slate-200";
+      const tickColor = isDark ? "bg-slate-400" : "bg-slate-500";
+      const lineStrokeColor = isDark ? "bg-slate-500" : "bg-slate-400";
+      const dotBorderColor = isDark ? "border-slate-500" : "border-slate-400";
+
+      if (event.yearEnd !== undefined) {
+        nodeWrapper.style.left = `${xStart}px`;
+        nodeWrapper.style.width = `${Math.max(8, xEnd - xStart)}px`;
+        
+        nodeWrapper.innerHTML = `
+          <div class="absolute left-0 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[1.5px] h-3 ${tickColor} z-10"></div>
+          <div class="w-full h-[1.5px] ${lineStrokeColor} group-hover:bg-slate-350 transition-colors"></div>
+          <div class="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 w-[1.5px] h-3 ${tickColor} z-10"></div>
+          <div class="absolute left-1/2 top-0 transform -translate-x-1/2 -translate-y-full pb-1 select-none">
+            <span class="${cardBgClass} text-[9px] font-bold border rounded-md border-l-[3.5px] px-2 py-1 whitespace-nowrap panel-shadow group-hover:border-slate-450 transition-all"
+              style="border-left-color: ${palette.hex};">
+              ${escapeHTML(event.title)}
+            </span>
+          </div>
+        `;
+      } else {
+        nodeWrapper.style.left = `${xStart}px`;
+        nodeWrapper.innerHTML = `
+          <div class="w-2.5 h-2.5 transform -translate-x-1/2 -translate-y-1/2 border ${dotBorderColor} rounded-sm ${palette.bg} group-hover:scale-110 transition-transform"></div>
+          <div class="absolute left-3 top-0 transform -translate-y-1/2 pl-1 select-none">
+            <span class="${cardBgClass} text-[9px] font-bold border rounded-md border-l-[3.5px] px-2 py-1 whitespace-nowrap panel-shadow group-hover:border-slate-450 transition-all"
+              style="border-left-color: ${palette.hex};">
+              ${formatYearVal(event.year)}: ${escapeHTML(event.title)}
+            </span>
+          </div>
+        `;
+      }
+      eventsCanvas.appendChild(nodeWrapper);
+    }
+
+    function clampVerticalScroll() {
+      const rect = viewport.getBoundingClientRect();
+      const eventTracks = [...new Set(events.map(e => e.track))];
+      const activeEventTracks = registeredTracks.filter(t => activeTracks.includes(t) && eventTracks.includes(t));
+      
+      let totalTracksHeight = 0;
+      activeEventTracks.forEach(t => {
+        const isParent = registeredTracks.some(tc => trackColors[tc] && trackColors[tc].parent === t);
+        totalTracksHeight += isParent ? 45 : trackHeight;
+      });
+
+      const maxScroll = Math.max(0, totalTracksHeight - rect.height + 250);
+      verticalScrollY = Math.max(-100, Math.min(maxScroll, verticalScrollY));
+    }
+
+    function renderMinimap(viewWidth, viewHeight) {
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track) && !e.hidden);
+      
+      let dbMin = 0;
+      let dbMax = 2026;
+
+      if (visibleEvents.length > 0) {
+        dbMin = Infinity;
+        dbMax = -Infinity;
+        visibleEvents.forEach(e => {
+          if (e.year < dbMin) dbMin = e.year;
+          if (e.year > dbMax) dbMax = e.year;
+          if (e.yearEnd !== undefined) {
+            if (e.yearEnd < dbMin) dbMin = e.yearEnd;
+            if (e.yearEnd > dbMax) dbMax = e.yearEnd;
+          }
+        });
+
+        const range = dbMax - dbMin;
+        const padding = range === 0 ? 50 : range * 0.05;
+        dbMin -= padding;
+        dbMax += padding;
+      }
+
+      document.getElementById("minimap-start-label").textContent = formatYearVal(dbMin);
+      document.getElementById("minimap-end-label").textContent = formatYearVal(dbMax);
+
+      const densityCanvas = document.getElementById("minimap-density-canvas");
+      
+      densityCanvas.innerHTML = `
+        <div id="minimap-axis-line" class="absolute bg-slate-400 pointer-events-none"></div>
+        <span id="arrow-start" class="absolute pointer-events-none font-bold text-[9px] text-slate-500"></span>
+        <span id="arrow-end" class="absolute pointer-events-none font-bold text-[9px] text-slate-500"></span>
+        <div id="minimap-viewport-slider" class="absolute border border-slate-500 bg-white/90 w-6 h-6 rounded flex items-center justify-center panel-shadow z-20 hover:border-slate-800 transition-colors"><div id="minimap-slider-notch-h" class="w-[1.5px] h-3 bg-slate-700"></div><div id="minimap-slider-notch-v" class="w-3 h-[1px] bg-slate-700 hidden"></div></div>
+      `;
+      
+      const slider = document.getElementById("minimap-viewport-slider");
+      const notchH = document.getElementById("minimap-slider-notch-h");
+      const notchV = document.getElementById("minimap-slider-notch-v");
+      const axisLine = document.getElementById("minimap-axis-line");
+      const arrStart = document.getElementById("arrow-start");
+      const arrEnd = document.getElementById("arrow-end");
+
+      if (minimapMode === "horizontal") {
+        axisLine.className = "absolute left-6 right-6 h-[1.5px] bg-slate-400 pointer-events-none";
+        axisLine.style.top = "50%";
+        axisLine.style.left = "20px";
+        axisLine.style.right = "20px";
+        axisLine.style.width = "auto";
+        
+        arrStart.textContent = "◀";
+        arrStart.style.left = "4px";
+        arrStart.style.top = "50%";
+        arrStart.style.transform = "translateY(-50%)";
+
+        arrEnd.textContent = "▶";
+        arrEnd.style.right = "4px";
+        arrEnd.style.top = "50%";
+        arrEnd.style.transform = "translateY(-50%)";
+      } else {
+        axisLine.className = "absolute top-6 bottom-6 w-[1.5px] bg-slate-400 pointer-events-none";
+        axisLine.style.left = "50%";
+        axisLine.style.top = "20px";
+        axisLine.style.bottom = "20px";
+        axisLine.style.height = "auto";
+
+        arrStart.textContent = "▲";
+        arrStart.style.top = "4px";
+        arrStart.style.left = "50%";
+        arrStart.style.transform = "translateX(-50%)";
+
+        arrEnd.textContent = "▼";
+        arrEnd.style.bottom = "4px";
+        arrEnd.style.left = "50%";
+        arrEnd.style.transform = "translateX(-50%)";
+      }
+
+      visibleEvents.forEach(e => {
+        const percent = ((e.year - dbMin) / (dbMax - dbMin)) * 100;
+        if (percent >= 0 && percent <= 100) {
+          const dot = document.createElement("div");
+          if (minimapMode === "horizontal") {
+            dot.className = "absolute w-[1.5px] h-3 bg-slate-600 pointer-events-none";
+            dot.style.left = `${percent}%`;
+            dot.style.top = "50%";
+            dot.style.transform = "translate(-50%, -50%)";
+          } else {
+            dot.className = "absolute h-[1.5px] w-3 bg-slate-600 pointer-events-none";
+            dot.style.top = `${percent}%`;
+            dot.style.left = "50%";
+            dot.style.transform = "translate(-50%, -50%)";
+          }
+          densityCanvas.appendChild(dot);
+        }
+      });
+
+      const pct = ((centerYear - dbMin) / (dbMax - dbMin)) * 100;
+      const clampedPct = Math.max(0, Math.min(100, pct));
+
+      if (minimapMode === "horizontal") {
+        slider.style.left = `${clampedPct}%`;
+        slider.style.top = "50%";
+        slider.style.transform = "translate(-50%, -50%)";
+        slider.style.height = "24px";
+        slider.style.width = "24px";
+        slider.style.bottom = "auto";
+        slider.style.right = "auto";
+        
+        notchH.classList.remove("hidden");
+        notchV.classList.add("hidden");
+      } else {
+        slider.style.top = `${clampedPct}%`;
+        slider.style.left = "50%";
+        slider.style.transform = "translate(-50%, -50%)";
+        slider.style.height = "24px";
+        slider.style.width = "24px";
+        slider.style.bottom = "auto";
+        slider.style.right = "auto";
+        
+        notchH.classList.add("hidden");
+        notchV.classList.remove("hidden");
+      }
+    }
+
+    let isMinimapDragging = false;
+    
+    minimapCanvas.addEventListener("mousedown", (e) => {
+      if (e.target.closest("#minimap-viewport-slider")) {
+        e.stopPropagation();
+        isMinimapDragging = true;
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isMinimapDragging) return;
+      scrubTimeline(e);
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (isMinimapDragging) {
+        isMinimapDragging = false;
+        saveLocalStorage();
+      }
+    });
+
+    function handleMinimapClick(e) {
+      if (e.target.closest("#minimap-viewport-slider")) return;
+      scrubTimeline(e);
+      saveLocalStorage();
+    }
+
+    function scrubTimeline(evt) {
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track) && !e.hidden);
+      if (visibleEvents.length === 0) return;
+
+      let dbMin = Infinity;
+      let dbMax = -Infinity;
+      visibleEvents.forEach(e => {
+        if (e.year < dbMin) dbMin = e.year;
+        if (e.year > dbMax) dbMax = e.year;
+        if (e.yearEnd !== undefined) {
+          if (e.yearEnd < dbMin) dbMin = e.yearEnd;
+          if (e.yearEnd > dbMax) dbMax = e.yearEnd;
+        }
+      });
+
+      const padding = (dbMax - dbMin) * 0.05;
+      dbMin -= padding;
+      dbMax += padding;
+
+      const minimapRect = minimapCanvas.getBoundingClientRect();
+      let percent = 0;
+
+      if (minimapMode === "horizontal") {
+        const relativeX = evt.clientX - minimapRect.left;
+        percent = Math.max(0, Math.min(1, relativeX / minimapRect.width));
+      } else {
+        const relativeY = evt.clientY - minimapRect.top;
+        percent = Math.max(0, Math.min(1, relativeY / minimapRect.height));
+      }
+
+      centerYear = dbMin + percent * (dbMax - dbMin);
+      renderAll();
+    }
+
+    function renderCenterFocusIntersections(w) {
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track) && !e.hidden);
+      
+      focusCenterYearLabel.textContent = formatYearVal(Math.round(centerYear));
+      
+      const intersections = [];
+      visibleEvents.forEach(e => {
+        if (e.yearEnd !== undefined) {
+          if (centerYear >= e.year && centerYear <= e.yearEnd) {
+            intersections.push(e);
+          }
+        } else {
+          const x = w / 2 + (e.year - centerYear) / yearsPerPixel;
+          if (Math.abs(x - w / 2) <= 15) {
+            intersections.push(e);
+          }
+        }
+      });
+
+      if (intersections.length === 0) {
+        focusEventsList.innerHTML = `<div class="text-slate-400 text-center italic py-1 select-none">No intersections</div>`;
+        return;
+      }
+
+      focusEventsList.innerHTML = intersections.map(e => {
+        const palette = trackColors[e.track] || TRACK_PALETTES[0];
+        return `
+          <div onclick="openModal('${e.id}')" 
+            class="border border-slate-100 rounded-lg p-2 text-[10px] bg-white hover:bg-slate-50 cursor-pointer flex justify-between items-center select-none shadow-sm">
+            <span class="truncate font-bold max-w-[160px] text-slate-700">${escapeHTML(e.title)}</span>
+            <span class="text-[8px] uppercase font-bold px-1.5 py-0.2 rounded-md ${palette.bg} ${palette.text} border border-slate-200/20">
+              ${escapeHTML(e.track)}
+            </span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    let titleBlockCollapsed = false;
+    function toggleTitleBlock() {
+      const toggle = document.getElementById("title-collapse-toggle");
+      const content = document.getElementById("title-expanded-content");
+      
+      if (titleBlockCollapsed) {
+        content.classList.remove("hidden");
+        toggle.textContent = "-";
+        titleBlockCollapsed = false;
+      } else {
+        content.classList.add("hidden");
+        toggle.textContent = "+";
+        titleBlockCollapsed = true;
+      }
+    }
+
+    let pathsDropdownOpen = false;
+
+    function togglePathDropdown(e) {
+      if (e) e.stopPropagation();
+      const div = document.getElementById("path-dropdown-options");
+      if (pathsDropdownOpen) {
+        div.classList.add("hidden");
+        pathsDropdownOpen = false;
+      } else {
+        div.classList.remove("hidden");
+        pathsDropdownOpen = true;
+      }
+    }
+
+    window.addEventListener("click", (e) => {
+      if (!e.target.closest("#title-block") && pathsDropdownOpen) {
+        togglePathDropdown();
+      }
+    });
+
+    function refreshPathsDropdown() {
+      const div = document.getElementById("path-dropdown-options");
+
+      if (registeredTracks.length === 0) {
+        div.innerHTML = `<div class="text-[10px] text-slate-500 italic p-1 text-center">No paths registered</div>`;
+        return;
+      }
+
+      div.innerHTML = registeredTracks.map(track => {
+        const isChecked = activeTracks.includes(track);
+        const palette = trackColors[track] || TRACK_PALETTES[0];
+        
+        const hasParent = trackColors[track] && trackColors[track].parent;
+        const indentStyle = hasParent ? "margin-left: 16px;" : "";
+        const isParent = registeredTracks.some(tc => trackColors[tc] && trackColors[tc].parent === track);
+        const folderIcon = isParent ? "📁 " : "";
+        const treeIcon = hasParent ? '<span class="text-slate-300 mr-1">└─</span>' : '';
+
+        return `
+          <label class="flex items-center justify-between border border-slate-100 rounded-lg p-1.5 text-[10px] font-bold bg-white hover:bg-slate-50 cursor-pointer select-none" style="${indentStyle}">
+            <div class="flex items-center space-x-2 min-w-0">
+              <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleTrackCheck('${escapeHTML(track)}')"
+                class="rounded border-slate-350 accent-slate-800 w-3.5 h-3.5 focus:ring-0 bg-white shrink-0">
+              ${treeIcon}
+              <span class="text-slate-700 truncate ${isParent ? 'font-extrabold text-slate-800' : ''}">${folderIcon}${escapeHTML(track)}</span>
+            </div>
+            <span class="w-2 h-2 rounded-full ${palette.bg} shrink-0"></span>
+          </label>
+        `;
+      }).join("");
+
+      refreshPathsLabel();
+    }
+
+    function refreshPathsLabel() {
+      const label = document.getElementById("selected-paths-label");
+      if (activeTracks.length === 0) {
+        label.textContent = "Select Paths...";
+        label.className = "truncate pr-2 text-slate-400 font-normal";
+      } else {
+        label.textContent = activeTracks.join(", ");
+        label.className = "truncate pr-2 font-bold text-slate-700";
+      }
+    }
+
+    function refreshQuickAddTracksDropdown() {
+      const select = document.getElementById("quick-track");
+      if (!select) return;
+      select.innerHTML = registeredTracks.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join("");
+    }
+
+    function handleQuickAdd(e) {
+      e.preventDefault();
+      const title = document.getElementById("quick-title").value.trim();
+      const startStr = document.getElementById("quick-year-start").value.trim();
+      const endStr = document.getElementById("quick-year-end").value.trim();
+      
+      const select = document.getElementById("quick-track");
+      if (!select || !select.value) {
+        showAlert("Error: No target path selected.");
+        return;
+      }
+      const track = select.value;
+
+      if (!title || !startStr) return;
+
+      const start = parseYearString(startStr);
+      
+      const newEvent = {
+        id: "ev-" + Math.random().toString(36).substr(2, 9),
+        title,
+        year: start,
+        track,
+        description: ""
+      };
+
+      if (endStr) {
+        const end = parseYearString(endStr);
+        if (end > start) {
+          newEvent.yearEnd = end;
+        }
+      }
+
+      events.push(newEvent);
+
+      document.getElementById("quick-title").value = "";
+      document.getElementById("quick-year-start").value = "";
+      document.getElementById("quick-year-end").value = "";
+
+      saveLocalStorage();
+      
+      refreshInspectorTracksDropdown();
+      refreshInspector();
+      refreshPathsDropdown();
+      refreshTrackSettingsList();
+      
+      renderAll();
+      showAlert(`Created event: "${title}" in path "${track}"`);
+    }
+
+    function applySnapBounds() {
+      const startStr = document.getElementById("snap-start").value.trim();
+      const endStr = document.getElementById("snap-end").value.trim();
+      
+      const visibleEvents = events.filter(e => activeTracks.includes(e.track) && !e.hidden);
+      
+      let dbMin = 0;
+      let dbMax = 2026;
+      if (visibleEvents.length > 0) {
+        dbMin = Infinity;
+        dbMax = -Infinity;
+        visibleEvents.forEach(e => {
+          if (e.year < dbMin) dbMin = e.year;
+          if (e.year > dbMax) dbMax = e.year;
+          if (e.yearEnd !== undefined) {
+            if (e.yearEnd < dbMin) dbMin = e.yearEnd;
+            if (e.yearEnd > dbMax) dbMax = e.yearEnd;
+          }
+        });
+      }
+
+      let start = startStr ? parseYearString(startStr) : dbMin;
+      let end = endStr ? parseYearString(endStr) : dbMax;
+
+      if (start >= end) {
+        showAlert("Error: Start bounds exceed End bounds.");
+        return;
+      }
+
+      centerYear = (start + end) / 2;
+      const rect = viewport.getBoundingClientRect();
+      const w = rect.width > 0 ? rect.width : 800;
+      yearsPerPixel = (end - start) / (w * 0.75);
+      
+      renderAll();
+      saveLocalStorage();
+      showAlert(`Snapped viewport limits from ${formatYearVal(start)} to ${formatYearVal(end)}.`);
+    }
+
+    let activeModalEventId = null;
+    function openModal(id) {
+      activeModalEventId = id;
+      const event = events.find(e => e.id === id);
+      if (!event) return;
+
+      const modal = document.getElementById("event-modal");
+      document.getElementById("modal-title").textContent = event.title;
+      document.getElementById("modal-track").textContent = event.track;
+      
+      const palette = trackColors[event.track] || TRACK_PALETTES[0];
+      const badge = document.getElementById("modal-track");
+      badge.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase ${palette.bg} ${palette.text} border border-slate-200/20`;
+
+      const yearStr = event.yearEnd !== undefined 
+        ? `${formatYearVal(event.year)} — ${formatYearVal(event.yearEnd)}`
+        : formatYearVal(event.year);
+      
+      document.getElementById("modal-year").textContent = yearStr;
+      document.getElementById("modal-desc").textContent = event.description || "No context notes provided.";
+
+      const focusBtn = document.getElementById("modal-focus-btn");
+      focusBtn.onclick = () => {
+        focusEvent(event.id);
+      };
+
+      const hideBtn = document.getElementById("modal-hide-btn");
+      if (event.hidden) {
+        hideBtn.textContent = "SHOW EVENT";
+        hideBtn.classList.remove("bg-slate-100", "text-slate-700");
+        hideBtn.classList.add("bg-amber-100", "text-amber-800");
+      } else {
+        hideBtn.textContent = "HIDE EVENT";
+        hideBtn.classList.remove("bg-amber-100", "text-amber-800");
+        hideBtn.classList.add("bg-slate-100", "text-slate-700");
+      }
+      hideBtn.onclick = () => {
+        event.hidden = !event.hidden;
+        saveLocalStorage();
+        renderAll();
+        openModal(event.id);
+        showAlert(event.hidden ? `Temporarily hid "${event.title}"` : `Restored "${event.title}"`);
+      };
+
+      modal.classList.remove("hidden");
+    }
+
+    function closeModal() {
+      document.getElementById("event-modal").classList.add("hidden");
+      activeModalEventId = null;
+    }
+
+    function handleModalOuterClick(e) {
+      closeModal();
+    }
+
+    function focusEvent(id) {
+      const event = events.find(e => e.id === id);
+      if (!event) return;
+      
+      closeModal();
+      
+      const rect = viewport.getBoundingClientRect();
+      const w = rect.width > 0 ? rect.width : 800;
+      
+      if (event.yearEnd !== undefined) {
+        centerYear = (event.year + event.yearEnd) / 2;
+        yearsPerPixel = Math.max(1e-7, (event.yearEnd - event.year) / (w * 0.5));
+      } else {
+        centerYear = event.year;
+        const absYear = Math.abs(event.year);
+        if (absYear < 5000) {
+          yearsPerPixel = 0.2; 
+        } else if (absYear < 1e6) {
+          yearsPerPixel = 20;  
+        } else if (absYear < 1e9) {
+          yearsPerPixel = 50000; 
+        } else {
+          yearsPerPixel = 5000000; 
+        }
+      }
+      verticalScrollY = 0;
+      renderAll();
+      saveLocalStorage();
+      showAlert(`Focused view on "${event.title}"`);
+    }
+
+    function zoomTimeline(factor) {
+      yearsPerPixel = Math.max(1e-7, Math.min(2e8, yearsPerPixel * factor));
+      renderAll();
+      saveLocalStorage();
+    }
+
+    function deleteEvent(id) {
+      const filtered = events.filter(e => e.id !== id);
+      events = filtered;
+      
+      const trackCounts = events.map(e => e.track);
+      activeTracks = activeTracks.filter(t => trackCounts.includes(t));
+
+      saveLocalStorage();
+      
+      refreshQuickAddTracksDropdown();
+      refreshInspectorTracksDropdown();
+      refreshInspector();
+      refreshPathsDropdown();
+      refreshTrackSettingsList();
+      
+      renderAll();
+      showAlert("Event deleted.");
+    }
+
+    let commandCenterOpen = false;
+    function toggleCommandCenter() {
+      const panel = document.getElementById("command-center");
+      if (commandCenterOpen) {
+        panel.classList.add("translate-x-full");
+        commandCenterOpen = false;
+      } else {
+        panel.classList.remove("translate-x-full");
+        commandCenterOpen = true;
+        
+        switchTab('D');
+        
+        refreshInspectorTracksDropdown();
+        refreshInspector();
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("bg-white", "border-r-0"));
+      
+      document.getElementById(`tab-panel-${tabId}`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+      activeBtn.classList.add("bg-white");
+    }
+
+    function applySettings() {
+      gridDensityMultiplier = parseFloat(document.getElementById("settings-grid-density").value);
+      zoomSensitivity = parseFloat(document.getElementById("settings-zoom-sensitivity").value);
+      
+      renderAll();
+      saveLocalStorage();
+    }
+
+    function triggerDownload(payload, filename) {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showAlert(`Workspace exported to "${filename}" successfully.`);
+    }
+
+    function exportJSONAll() {
+      const payload = {
+        app: "Wingspan - Timeline",
+        exportedAt: new Date().toISOString(),
+        events,
+        trackColors,
+        activeTracks,
+        registeredTracks,
+        layoutMode
+      };
+      triggerDownload(payload, "wingspan_all_timeline.json");
+    }
+
+    function exportJSONSelected() {
+      const filteredEvents = events.filter(e => activeTracks.includes(e.track));
+      const filteredColors = {};
+      activeTracks.forEach(track => {
+        if (trackColors[track]) {
+          filteredColors[track] = trackColors[track];
+        }
+      });
+      
+      const payload = {
+        app: "Wingspan - Timeline",
+        exportedAt: new Date().toISOString(),
+        events: filteredEvents,
+        trackColors: filteredColors,
+        activeTracks: [...activeTracks],
+        registeredTracks: [...activeTracks],
+        layoutMode
+      };
+      triggerDownload(payload, "wingspan_selected_timeline.json");
+    }
+
+    function triggerImport() {
+      document.getElementById("json-import-input").click();
+    }
+
+    function handleJSONImport(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (parsed && parsed.events) {
+            const importedEvents = parsed.events || [];
+            let newEventsCount = 0;
+            let updatedEventsCount = 0;
+            
+            importedEvents.forEach(impEv => {
+              const idx = events.findIndex(ev => ev.id === impEv.id);
+              if (idx !== -1) {
+                events[idx] = impEv;
+                updatedEventsCount++;
+              } else {
+                events.push(impEv);
+                newEventsCount++;
+              }
+            });
+
+            let importedRegistered = parsed.registeredTracks || [];
+            if (!importedRegistered || importedRegistered.length === 0) {
+              importedRegistered = [...new Set(importedEvents.map(e => e.track))].sort();
+            }
+            importedRegistered.forEach(t => {
+              if (!registeredTracks.includes(t)) {
+                registeredTracks.push(t);
+              }
+              if (!activeTracks.includes(t)) {
+                activeTracks.push(t);
+              }
+            });
+
+            const importedActive = parsed.activeTracks || [];
+            importedActive.forEach(t => {
+              if (!activeTracks.includes(t)) {
+                activeTracks.push(t);
+              }
+            });
+
+            const importedColors = parsed.trackColors || {};
+            for (const track in importedColors) {
+              if (!trackColors[track]) {
+                trackColors[track] = importedColors[track];
+              }
+            }
+            
+            initEvents();
+            autoFitActiveTimeline();
+            
+            refreshAllTrackDropdowns();
+            refreshInspector();
+            
+            renderAll();
+            saveLocalStorage();
+            showAlert(`Import complete: merged ${newEventsCount} new events and updated ${updatedEventsCount} events.`);
+          } else {
+            showAlert("Invalid file schema.");
+          }
+        } catch (err) {
+          showAlert("Import Error.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function refreshInspectorTracksDropdown() {
+      const select = document.getElementById("inspector-track-select");
+      select.innerHTML = registeredTracks.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join("");
+    }
+
+    function refreshInspector() {
+      const select = document.getElementById("inspector-track-select");
+      const list = document.getElementById("inspector-events-list");
+      const form = document.getElementById("inspector-edit-form");
+      
+      const track = select.value;
+      if (!track) {
+        list.innerHTML = `<div class="text-[10px] text-slate-500 italic p-2 text-center">No active track selected</div>`;
+        form.reset();
+        refreshInspectorColors();
+        return;
+      }
+
+      refreshInspectorColors();
+
+      const trackEvents = events.filter(e => e.track === track).sort((a,b) => a.year - b.year);
+
+      let listHtml = `
+        <button type="button" onclick="prepareInspectorNewEvent()"
+          class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-[9px] py-2 border border-slate-350 rounded-lg interactive-btn uppercase mb-2">
+          + ADD EVENT TO PATH
+        </button>
+      `;
+
+      listHtml += trackEvents.map(e => {
+        const hiddenLabel = e.hidden ? " <span class='text-amber-600 font-semibold uppercase text-[7px] tracking-wider ml-1'>[Hidden]</span>" : "";
+        const bgClass = e.hidden ? "bg-slate-50 opacity-60" : "bg-white";
+        return `
+          <div onclick="loadInspectorEvent('${e.id}')"
+            class="border border-slate-100 rounded-md hover:bg-slate-100 p-2 text-[9px] font-bold cursor-pointer select-none truncate text-slate-705 ${bgClass}">
+            ${formatYearVal(e.year)}: ${escapeHTML(e.title)}${hiddenLabel}
+          </div>
+        `;
+      }).join("");
+
+      list.innerHTML = listHtml;
+    }
+
+    function prepareInspectorNewEvent() {
+      const form = document.getElementById("inspector-edit-form");
+      form.reset();
+      
+      document.getElementById("edit-id").value = "__NEW__";
+      document.getElementById("edit-title").value = "";
+      document.getElementById("edit-year").value = "";
+      document.getElementById("edit-year-end").value = "";
+      document.getElementById("edit-desc").value = "";
+      
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.textContent = "CREATE EVENT";
+      
+      const deleteBtn = form.querySelector('button[type="button"]');
+      if (deleteBtn) deleteBtn.textContent = "CANCEL";
+    }
+
+    function loadInspectorEvent(id) {
+      const event = events.find(e => e.id === id);
+      if (!event) return;
+
+      document.getElementById("edit-id").value = event.id;
+      document.getElementById("edit-title").value = event.title;
+      document.getElementById("edit-year").value = formatYearVal(event.year);
+      document.getElementById("edit-year-end").value = event.yearEnd !== undefined ? formatYearVal(event.yearEnd) : "";
+      document.getElementById("edit-desc").value = event.description || "";
+
+      const form = document.getElementById("inspector-edit-form");
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.textContent = "SAVE MODIFICATIONS";
+      
+      const deleteBtn = form.querySelector('button[type="button"]');
+      if (deleteBtn) deleteBtn.textContent = "DELETE EVENT";
+
+      focusEvent(event.id);
+    }
+
+    function saveInspectorEvent(e) {
+      e.preventDefault();
+      const id = document.getElementById("edit-id").value;
+      if (!id) return;
+
+      const newTitle = document.getElementById("edit-title").value.trim();
+      const newYearStart = parseYearString(document.getElementById("edit-year").value.trim());
+      const newYearEndStr = document.getElementById("edit-year-end").value.trim();
+      const newTrack = document.getElementById("inspector-track-select").value;
+      const newDesc = document.getElementById("edit-desc").value.trim();
+
+      if (id === "__NEW__") {
+        const newEvent = {
+          id: "ev-" + Math.random().toString(36).substr(2, 9),
+          title: newTitle,
+          year: newYearStart,
+          track: newTrack,
+          description: newDesc
+        };
+        if (newYearEndStr) {
+          const newEnd = parseYearString(newYearEndStr);
+          if (newEnd > newYearStart) {
+            newEvent.yearEnd = newEnd;
+          }
+        }
+        events.push(newEvent);
+        showAlert(`Created event: "${newTitle}" in path "${newTrack}"`);
+      } else {
+        const event = events.find(ev => ev.id === id);
+        if (!event) return;
+
+        event.title = newTitle;
+        event.year = newYearStart;
+        event.track = newTrack;
+        event.description = newDesc;
+
+        if (newYearEndStr) {
+          const newEnd = parseYearString(newYearEndStr);
+          if (newEnd > newYearStart) {
+            event.yearEnd = newEnd;
+          } else {
+            delete event.yearEnd;
+          }
+        } else {
+          delete event.yearEnd;
+        }
+        showAlert("Event edited.");
+      }
+
+      if (!activeTracks.includes(newTrack)) {
+        activeTracks.push(newTrack);
+      }
+      if (!trackColors[newTrack]) {
+        trackColors[newTrack] = TRACK_PALETTES[Object.keys(trackColors).length % TRACK_PALETTES.length];
+      }
+
+      saveLocalStorage();
+      
+      refreshQuickAddTracksDropdown();
+      refreshInspectorTracksDropdown();
+      document.getElementById("inspector-track-select").value = newTrack;
+      refreshInspector();
+      refreshPathsDropdown();
+      refreshTrackSettingsList();
+      
+      renderAll();
+    }
+
+    function deleteInspectorEvent() {
+      const id = document.getElementById("edit-id").value;
+      if (!id) return;
+
+      if (id === "__NEW__") {
+        document.getElementById("inspector-edit-form").reset();
+        document.getElementById("edit-id").value = "";
+        refreshInspector();
+        return;
+      }
+      
+      deleteEvent(id);
+      
+      document.getElementById("inspector-edit-form").reset();
+      document.getElementById("edit-id").value = "";
+      
+      refreshInspector();
+    }
+
+    function deleteEntireTimeline() {
+      const select = document.getElementById("inspector-track-select");
+      if (!select) return;
+      const track = select.value;
+      if (!track) return;
+
+      if (!confirm(`Are you sure you want to delete the entire path "${track}" and all its events?`)) {
+        return;
+      }
+
+      events = events.filter(e => e.track !== track);
+
+      registeredTracks = registeredTracks.filter(t => t !== track);
+      activeTracks = activeTracks.filter(t => t !== track);
+      delete trackColors[track];
+
+      saveLocalStorage();
+      refreshAllTrackDropdowns();
+
+      if (registeredTracks.length > 0) {
+        select.value = registeredTracks[0];
+      } else {
+        select.value = "";
+      }
+
+      refreshInspector();
+      renderAll();
+      showAlert(`Deleted entire path "${track}" and its events.`);
+    }
+
+    function startPathRename() {
+      const select = document.getElementById("inspector-track-select");
+      if (!select) return;
+      const oldTrack = select.value;
+      if (!oldTrack) return;
+
+      const newTrackRaw = prompt(`Enter new name for path "${oldTrack}":`, oldTrack);
+      if (newTrackRaw === null) return;
+
+      const newTrack = newTrackRaw.trim();
+      if (!newTrack) {
+        showAlert("Path name cannot be empty.");
+        return;
+      }
+
+      const formattedTrack = newTrack.substring(0, 1).toUpperCase() + newTrack.substring(1);
+
+      if (formattedTrack === oldTrack) return;
+
+      if (registeredTracks.includes(formattedTrack)) {
+        showAlert(`A path named "${formattedTrack}" already exists.`);
+        return;
+      }
+
+      events.forEach(e => {
+        if (e.track === oldTrack) {
+          e.track = formattedTrack;
+        }
+      });
+
+      const regIdx = registeredTracks.indexOf(oldTrack);
+      if (regIdx !== -1) {
+        registeredTracks[regIdx] = formattedTrack;
+      } else {
+        registeredTracks.push(formattedTrack);
+      }
+      registeredTracks.sort();
+
+      const actIdx = activeTracks.indexOf(oldTrack);
+      if (actIdx !== -1) {
+        activeTracks[actIdx] = formattedTrack;
+      }
+
+      if (trackColors[oldTrack]) {
+        trackColors[formattedTrack] = trackColors[oldTrack];
+        delete trackColors[oldTrack];
+      }
+
+      saveLocalStorage();
+      refreshAllTrackDropdowns();
+
+      select.value = formattedTrack;
+
+      refreshInspector();
+      renderAll();
+      showAlert(`Path renamed to "${formattedTrack}".`);
+    }
+
+    function handleSearch() {
+      const query = document.getElementById("search-input").value.toLowerCase().trim();
+      const resultsContainer = document.getElementById("search-results");
+      
+      if (!query) {
+        resultsContainer.innerHTML = `<div class="text-slate-400 text-xs italic text-center py-4">Begin typing to filter database...</div>`;
+        return;
+      }
+
+      const matches = events.filter(e => {
+        const formattedYear = formatYearVal(e.year).toLowerCase();
+        const formattedYearEnd = e.yearEnd !== undefined ? formatYearVal(e.yearEnd).toLowerCase() : "";
+        const rawYear = e.year.toString();
+        const rawYearEnd = e.yearEnd !== undefined ? e.yearEnd.toString() : "";
+        
+        return e.title.toLowerCase().includes(query) || 
+               e.track.toLowerCase().includes(query) || 
+               (e.description && e.description.toLowerCase().includes(query)) ||
+               formattedYear.includes(query) ||
+               formattedYearEnd.includes(query) ||
+               rawYear.includes(query) ||
+               rawYearEnd.includes(query);
+      });
+
+      if (matches.length === 0) {
+        resultsContainer.innerHTML = `<div class="text-slate-400 text-xs italic text-center py-4">No matches found.</div>`;
+        return;
+      }
+
+      resultsContainer.innerHTML = matches.map(e => {
+        return `
+          <div onclick="snapToSearchMatch('${e.id}')"
+            class="border border-slate-100 rounded-lg bg-white hover:bg-slate-50 p-2 text-[10px] font-bold cursor-pointer flex justify-between items-center select-none shadow-sm">
+            <div>
+              <span class="block font-bold text-slate-700">${escapeHTML(e.title)}</span>
+              <span class="text-[9px] text-slate-400 font-mono">${formatYearVal(e.year)}</span>
+            </div>
+            <span class="text-[8px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded uppercase font-bold">
+              ${escapeHTML(e.track)}
+            </span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function snapToSearchMatch(id) {
+      const event = events.find(e => e.id === id);
+      if (!event) return;
+
+      centerYear = event.year;
+      if (!activeTracks.includes(event.track)) {
+        activeTracks.push(event.track);
+      }
+
+      renderAll();
+      openModal(event.id);
+      toggleCommandCenter();
+      showAlert(`Snapped viewport to "${event.title}"`);
+    }
+
+    let createTrackSelectedColorName = "Rust";
+
+    function handleCreateTrack(e) {
+      e.preventDefault();
+      const trackNameRaw = document.getElementById("create-track-name").value.trim();
+      if (!trackNameRaw) return;
+
+      const track = trackNameRaw.substring(0, 1).toUpperCase() + trackNameRaw.substring(1);
+      
+      const palette = TRACK_PALETTES.find(p => p.name === createTrackSelectedColorName);
+      trackColors[track] = palette || TRACK_PALETTES[0];
+
+      if (!registeredTracks.includes(track)) {
+        registeredTracks.push(track);
+      }
+      if (!activeTracks.includes(track)) {
+        activeTracks.push(track);
+      }
+
+      document.getElementById("create-track-name").value = "";
+      
+      saveLocalStorage();
+      
+      refreshAllTrackDropdowns();
+      
+      const select = document.getElementById("inspector-track-select");
+      if (select) select.value = track;
+      refreshInspector();
+
+      renderAll();
+      showAlert(`Path "${track}" registered.`);
+      toggleCommandCenter();
+    }
+
+    function refreshAllTrackDropdowns() {
+      refreshQuickAddTracksDropdown();
+      refreshInspectorTracksDropdown();
+      refreshPathsDropdown();
+      refreshTrackSettingsList();
+    }
+
+    function refreshInspectorColors() {
+      const select = document.getElementById("inspector-track-select");
+      const container = document.getElementById("inspector-path-colors");
+      if (!container) return;
+
+      const track = select.value;
+      if (!track) {
+        container.innerHTML = "";
+        return;
+      }
+      
+      const currentPalette = trackColors[track] || TRACK_PALETTES[0];
+      
+      container.innerHTML = TRACK_PALETTES.map(p => {
+        const isSelected = currentPalette.name === p.name;
+        return `
+          <button type="button" onclick="changeTrackColor('${escapeHTML(track)}', '${p.name}')"
+            class="w-4 h-4 rounded-full ${p.bg} border ${isSelected ? 'border-slate-800 ring-2 ring-slate-400' : 'border-slate-200'} hover:scale-110 transition-transform active:scale-95"
+            title="${p.name}"></button>
+        `;
+      }).join("");
+    }
+    
+    function changeTrackColor(track, paletteName) {
+      const palette = TRACK_PALETTES.find(p => p.name === paletteName);
+      if (palette) {
+        trackColors[track] = palette;
+        saveLocalStorage();
+        refreshInspectorColors();
+        refreshPathsDropdown();
+        refreshTrackSettingsList();
+        renderAll();
+        showAlert(`Updated color of path "${track}" to ${paletteName}`);
+      }
+    }
+
+    function refreshTrackSettingsList() {
+      const container = document.getElementById("settings-tracks-list");
+      if (!container) return;
+
+      if (registeredTracks.length === 0) {
+        container.innerHTML = `<div class="text-[10px] text-slate-500 italic text-center p-2">No paths registered</div>`;
+        return;
+      }
+
+      container.innerHTML = registeredTracks.map((track, idx) => {
+        const hasParent = trackColors[track] && trackColors[track].parent;
+        const parentName = hasParent ? trackColors[track].parent : null;
+        const indentStyle = hasParent ? "padding-left: 20px;" : "";
+        const parentLabel = hasParent ? `<span class="text-[7.5px] text-slate-400 normal-case font-normal ml-1">(under ${escapeHTML(parentName)})</span>` : "";
+
+        return `
+          <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg p-1 text-[10px] font-bold text-slate-700" style="${indentStyle}">
+            <div class="truncate flex items-center min-w-0">
+              ${hasParent ? '<span class="text-slate-300 mr-1.5 select-none">└─</span>' : ''}
+              <span class="truncate uppercase text-slate-800 font-sans tracking-wide">${escapeHTML(track)}</span>
+              ${parentLabel}
+            </div>
+            <div class="flex items-center space-x-1 shrink-0 ml-2">
+              <button type="button" onclick="moveTrackUp('${escapeHTML(track)}')" ${idx === 0 ? "disabled class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-300 font-bold font-mono bg-slate-50'" : "class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-500 font-bold font-mono hover:bg-slate-100 interactive-btn'"} >▲</button>
+              <button type="button" onclick="moveTrackDown('${escapeHTML(track)}')" ${idx === registeredTracks.length - 1 ? "disabled class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-300 font-bold font-mono bg-slate-50'" : "class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-500 font-bold font-mono hover:bg-slate-100 interactive-btn'"} >▼</button>
+              <button type="button" onclick="indentTrack('${escapeHTML(track)}')" ${idx === 0 ? "disabled class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-300 font-bold font-mono bg-slate-50'" : "class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-500 font-bold font-mono hover:bg-slate-100 interactive-btn'"} title="Nest under path above">▶</button>
+              <button type="button" onclick="outdentTrack('${escapeHTML(track)}')" ${!hasParent ? "disabled class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-300 font-bold font-mono bg-slate-50'" : "class='w-5 h-5 flex items-center justify-center border border-slate-200 rounded text-slate-500 font-bold font-mono hover:bg-slate-100 interactive-btn'"} title="Remove nesting">◀</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function moveTrackUp(track) {
+      const idx = registeredTracks.indexOf(track);
+      if (idx > 0) {
+        registeredTracks[idx] = registeredTracks[idx - 1];
+        registeredTracks[idx - 1] = track;
+        saveLocalStorage();
+        refreshPathsDropdown();
+        refreshTrackSettingsList();
+        renderAll();
+      }
+    }
+
+    function moveTrackDown(track) {
+      const idx = registeredTracks.indexOf(track);
+      if (idx !== -1 && idx < registeredTracks.length - 1) {
+        registeredTracks[idx] = registeredTracks[idx + 1];
+        registeredTracks[idx + 1] = track;
+        saveLocalStorage();
+        refreshPathsDropdown();
+        refreshTrackSettingsList();
+        renderAll();
+      }
+    }
+
+    function indentTrack(track) {
+      const idx = registeredTracks.indexOf(track);
+      if (idx > 0) {
+        const parentTrack = registeredTracks[idx - 1];
+        if (!trackColors[track]) {
+          trackColors[track] = { ...TRACK_PALETTES[0] };
+        }
+        trackColors[track].parent = parentTrack;
+        saveLocalStorage();
+        refreshPathsDropdown();
+        refreshTrackSettingsList();
+        renderAll();
+      }
+    }
+
+    function outdentTrack(track) {
+      if (trackColors[track] && trackColors[track].parent) {
+        delete trackColors[track].parent;
+        saveLocalStorage();
+        refreshPathsDropdown();
+        refreshTrackSettingsList();
+        renderAll();
+      }
+    }
+
+    function refreshCreateTrackColors() {
+      const container = document.getElementById("create-path-colors");
+      if (!container) return;
+      
+      container.innerHTML = TRACK_PALETTES.map(p => {
+        const isSelected = createTrackSelectedColorName === p.name;
+        return `
+          <button type="button" onclick="selectCreateColor('${p.name}')"
+            class="w-4 h-4 rounded-full ${p.bg} border ${isSelected ? 'border-slate-800 ring-2 ring-slate-400' : 'border-slate-200'} hover:scale-110 transition-transform active:scale-95"
+            title="${p.name}"></button>
+        `;
+      }).join("");
+    }
+    
+    function selectCreateColor(name) {
+      createTrackSelectedColorName = name;
+      refreshCreateTrackColors();
+    }
+
+    function refreshSettingsBgColors() {
+      const container = document.getElementById("settings-bg-options");
+      if (!container) return;
+      
+      container.innerHTML = BG_COLORS.map(c => {
+        const isSelected = activeBgColor === c.hex;
+        return `
+          <button type="button" onclick="changeBgColor('${c.hex}')"
+            class="w-5 h-5 rounded-full ${c.class} border-2 ${isSelected ? 'border-slate-800 ring-2 ring-slate-400' : 'border-transparent'} hover:scale-110 transition-transform active:scale-95"
+            title="${c.name}"></button>
+        `;
+      }).join("");
+    }
+    
+    function changeBgColor(hex) {
+      activeBgColor = hex;
+      const vp = document.getElementById("canvas-viewport");
+      if (vp) {
+        vp.style.backgroundColor = hex;
+        if (hex === "#0f172a") {
+          vp.style.backgroundImage = "radial-gradient(rgba(255,255,255,0.15) 1.5px, transparent 1.5px)";
+          document.body.classList.add("dark-theme");
+        } else {
+          vp.style.backgroundImage = "radial-gradient(#cbd5e1 1.5px, transparent 1.5px)";
+          document.body.classList.remove("dark-theme");
+        }
+      }
+      
+      saveLocalStorage();
+      refreshSettingsBgColors();
+      renderAll();
+      showAlert(`Updated workspace background.`);
+    }
+
+    function getNiceTickInterval(spanYears) {
+      const targetStep = spanYears / (6 * gridDensityMultiplier);
+      if (targetStep <= 0) return 1;
+      
+      const magnitude = Math.pow(10, Math.floor(Math.log10(targetStep)));
+      const residual = targetStep / magnitude;
+      
+      let step;
+      if (residual < 1.5) step = 1 * magnitude;
+      else if (residual < 3.5) step = 2 * magnitude;
+      else if (residual < 7.5) step = 5 * magnitude;
+      else step = 10 * magnitude;
+      
+      return Math.max(1, step);
+    }
+
+    let alertTimeout = null;
+    function showAlert(message) {
+      const banner = document.getElementById("alert-banner");
+      const text = document.getElementById("alert-message");
+      
+      text.textContent = message;
+      banner.classList.remove("opacity-0", "translate-y-4");
+      banner.classList.add("opacity-100", "translate-y-0");
+
+      if (alertTimeout) clearTimeout(alertTimeout);
+      alertTimeout = setTimeout(() => {
+        banner.classList.remove("opacity-100", "translate-y-0");
+        banner.classList.add("opacity-0", "translate-y-4");
+      }, 3000);
+    }
+
+    function escapeHTML(str) {
+      if (!str) return "";
+      return str.replace(/[&<>'"]/g, 
+        tag => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          "'": '&#39;',
+          '"': '&quot;'
+        }[tag] || tag)
+      );
+    }
+
+    function parseYearString(str) {
+      if (typeof str === 'number') return str;
+      if (!str) return 0;
+      let s = str.toString().trim().toUpperCase();
+      
+      if (s === "PRESENT" || s === "NOW") return 2026;
+
+      const isYearsAgo = s.includes("YA") || s.includes("Y.A.") || s.includes("YEARS AGO") || s.includes("AGO");
+      if (isYearsAgo) {
+        s = s.replace(/YEARS\s+AGO|Y\.A\.|YA|AGO/g, "").trim();
+        
+        let multiplier = 1;
+        let numStr = s;
+
+        if (s.includes("BILLION") || s.includes("BN") || s.endsWith("B")) {
+          multiplier = 1e9;
+          numStr = s.replace(/BILLION|BN|B/g, "").trim();
+        } else if (s.includes("MILLION") || s.includes("MN") || s.endsWith("M")) {
+          multiplier = 1e6;
+          numStr = s.replace(/MILLION|MN|M/g, "").trim();
+        } else if (s.includes("THOUSAND") || s.includes("K")) {
+          multiplier = 1e3;
+          numStr = s.replace(/THOUSAND|K/g, "").trim();
+        }
+
+        numStr = numStr.replace(/,/g, "");
+        let val = parseFloat(numStr);
+        if (isNaN(val)) return 0;
+
+        const totalYearsAgo = val * multiplier;
+        let result = 2026 - totalYearsAgo;
+
+        if (totalYearsAgo >= 1e9) {
+          result = Math.round(result / 1e8) * 1e8;
+        } else if (totalYearsAgo >= 1e6) {
+          result = Math.round(result / 1e6) * 1e6;
+        } else if (totalYearsAgo >= 1e5) {
+          result = Math.round(result / 1e4) * 1e4;
+        } else if (totalYearsAgo >= 1e4) {
+          result = Math.round(result / 1e3) * 1e3;
+        } else {
+          result = Math.round(result);
+        }
+
+        return result;
+      }
+
+      if (s.endsWith('BYA') || s.endsWith('B.Y.A.')) {
+        let val = parseFloat(s.replace(/B\.?Y\.?A\.?/g, '').trim());
+        return -Math.round(val * 1e9);
+      }
+      if (s.endsWith('MYA') || s.endsWith('M.Y.A.')) {
+        let val = parseFloat(s.replace(/M\.?Y\.?A\.?/g, '').trim());
+        return -Math.round(val * 1e6);
+      }
+      if (s.endsWith('BCE') || s.endsWith('B.C.E.') || s.endsWith('BC') || s.endsWith('B.C.')) {
+        let val = parseFloat(s.replace(/(B\.?C\.?E\.?|B\.?C\.?)/g, '').trim());
+        return -Math.round(val);
+      }
+      if (s.endsWith('CE') || s.endsWith('C.E.') || s.endsWith('AD') || s.endsWith('A.D.')) {
+        let val = parseFloat(s.replace(/(C\.?E\.?|A\.?D\.?)/g, '').trim());
+        return Math.round(val);
+      }
+
+      let parsed = parseFloat(s.replace(/,/g, ""));
+      return isNaN(parsed) ? 0 : Math.round(parsed);
+    }
+
+    function formatYearVal(val) {
+      if (val === undefined || val === null || isNaN(val)) return "";
+      const absVal = Math.abs(val);
+      if (absVal >= 1e9) {
+        let num = (absVal / 1e9).toFixed(1);
+        num = num.replace(/\.0$/, '');
+        return val < 0 ? num + " BYA" : num + " BY (CE)";
+      }
+      if (absVal >= 1e6) {
+        let num = (absVal / 1e6).toFixed(1);
+        num = num.replace(/\.0$/, '');
+        return val < 0 ? num + " MYA" : num + " MY (CE)";
+      }
+      if (val < 0) {
+        return Math.round(absVal) + " BCE";
+      }
+      return Math.round(val) + " CE";
+    }
+
+    const dbName = "WingspanDB";
+    const storeName = "Handles";
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(dbName, 1);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          db.createObjectStore(storeName);
+        };
+        request.onsuccess = (e) => resolve(e.target.result);
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function getFileHandle() {
+      try {
+        const db = await openDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, "readonly");
+          const store = tx.objectStore(storeName);
+          const req = store.get("saveFileHandle");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        console.error("IndexedDB error:", e);
+        return null;
+      }
+    }
+
+    async function saveFileHandle(handle) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, "readwrite");
+          const store = tx.objectStore(storeName);
+          const req = store.put(handle, "saveFileHandle");
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        console.error("IndexedDB error:", e);
+      }
+    }
+
+    async function verifyPermission(handle, readWrite) {
+      const options = {};
+      if (readWrite) {
+        options.mode = 'readwrite';
+      }
+      if ((await handle.queryPermission(options)) === 'granted') {
+        return true;
+      }
+      if ((await handle.requestPermission(options)) === 'granted') {
+        return true;
+      }
+      return false;
+    }
+
+    async function connectSaveFile() {
+      try {
+        const options = {
+          suggestedName: 'wingspan_live_save.json',
+          types: [{
+            description: 'JSON Workspace Data',
+            accept: {
+              'application/json': ['.json'],
+            },
+          }],
+        };
+        
+        fileHandle = await window.showSaveFilePicker(options);
+        await saveFileHandle(fileHandle);
+        updateFileSyncUI(fileHandle.name);
+        
+        await saveToFile();
+        showAlert(`Connected to save file: ${fileHandle.name}`);
+      } catch (e) {
+        console.error("File selection cancelled or failed:", e);
+      }
+    }
+
+    async function reconnectSaveFile() {
+      if (!fileHandle) return;
+      try {
+        const hasPerm = await verifyPermission(fileHandle, true);
+        if (hasPerm) {
+          updateFileSyncUI(fileHandle.name);
+          await loadFromFile();
+        } else {
+          showAlert("Permission was not granted.");
+        }
+      } catch (e) {
+        console.error("Failed to reconnect save file:", e);
+      }
+    }
+
+    async function loadFromFile() {
+      if (!fileHandle) return;
+      try {
+        const file = await fileHandle.getFile();
+        const text = await file.text();
+        if (!text) return;
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.events) {
+          events = parsed.events || [];
+          trackColors = parsed.trackColors || {};
+          activeTracks = parsed.activeTracks || [];
+          registeredTracks = parsed.registeredTracks || [];
+          if (!registeredTracks || registeredTracks.length === 0) {
+            registeredTracks = [...new Set(events.map(e => e.track))].sort();
+          }
+          layoutMode = parsed.layoutMode || "parallel";
+          
+          initEvents();
+          autoFitActiveTimeline();
+          refreshAllTrackDropdowns();
+          refreshInspector();
+          renderAll();
+          
+          const payload = {
+            events,
+            trackColors,
+            activeTracks,
+            registeredTracks,
+            layoutMode,
+            zoomSensitivity,
+            gridDensityMultiplier,
+            activeBgColor,
+            minimapMode,
+            minimapHeight,
+            minimapWidth
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          showAlert(`Sync complete: Loaded data from ${fileHandle.name}`);
+        }
+      } catch (e) {
+        console.error("Error loading save file content:", e);
+      }
+    }
+
+    async function saveToFile() {
+      if (!fileHandle) return;
+      try {
+        const options = { mode: 'readwrite' };
+        if ((await fileHandle.queryPermission(options)) !== 'granted') {
+          updateFileSyncUI(fileHandle.name, true);
+          return;
+        }
+        const writable = await fileHandle.createWritable();
+        const payload = {
+          app: "Wingspan - Timeline",
+          savedAt: new Date().toISOString(),
+          events,
+          trackColors,
+          activeTracks,
+          registeredTracks,
+          layoutMode
+        };
+        await writable.write(JSON.stringify(payload, null, 2));
+        await writable.close();
+      } catch (e) {
+        console.error("Failed to save to local file:", e);
+      }
+    }
+
+    function updateFileSyncUI(filename, permReq) {
+      const statusEl = document.getElementById("file-sync-status");
+      const btnEl = document.getElementById("file-sync-btn");
+      if (!statusEl || !btnEl) return;
+
+      if (!filename) {
+        statusEl.textContent = "Not connected";
+        statusEl.className = "truncate pr-2 font-bold text-slate-500";
+        btnEl.textContent = "Link File";
+        btnEl.onclick = connectSaveFile;
+      } else if (permReq) {
+        statusEl.textContent = `Sync Paused: ${filename}`;
+        statusEl.className = "truncate pr-2 font-bold text-amber-500 animate-pulse";
+        btnEl.textContent = "Reconnect";
+        btnEl.onclick = reconnectSaveFile;
+      } else {
+        statusEl.textContent = `Syncing: ${filename}`;
+        statusEl.className = "truncate pr-2 font-bold text-emerald-600";
+        btnEl.textContent = "Disconnect";
+        btnEl.onclick = disconnectSaveFile;
+      }
+    }
+
+    async function disconnectSaveFile() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(storeName, "readwrite");
+        const store = tx.objectStore(storeName);
+        await new Promise((resolve, reject) => {
+          const req = store.delete("saveFileHandle");
+          req.onsuccess = resolve;
+          req.onerror = reject;
+        });
+        fileHandle = null;
+        updateFileSyncUI(null);
+        showAlert("Disconnected save file synchronization.");
+      } catch (e) {
+        console.error("Disconnect error:", e);
+      }
+    }
+
+    async function initFileSystemSync() {
+      fileHandle = await getFileHandle();
+      if (fileHandle) {
+        const options = { mode: 'readwrite' };
+        if ((await fileHandle.queryPermission(options)) === 'granted') {
+          updateFileSyncUI(fileHandle.name);
+          await loadFromFile();
+        } else {
+          updateFileSyncUI(fileHandle.name, true);
+        }
+      } else {
+        updateFileSyncUI(null);
+      }
+    }
+
+    function pushToUndoStack() {
+      if (isUndoing || isRedoing) return;
+
+      const snapshot = JSON.stringify({
+        events,
+        registeredTracks,
+        activeTracks,
+        trackColors
+      });
+
+      if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snapshot) {
+        return;
+      }
+
+      undoStack.push(snapshot);
+      if (undoStack.length > MAX_UNDO_STACK) {
+        undoStack.shift();
+      }
+
+      redoStack = [];
+
+      updateUndoButtonState();
+    }
+
+    function performUndo() {
+      if (undoStack.length <= 1) return;
+
+      isUndoing = true;
+      
+      const currentState = undoStack.pop();
+      redoStack.push(currentState);
+
+      const snapshot = JSON.parse(undoStack[undoStack.length - 1]);
+
+      events = snapshot.events;
+      registeredTracks = snapshot.registeredTracks;
+      activeTracks = snapshot.activeTracks;
+      trackColors = snapshot.trackColors;
+
+      initEvents();
+      refreshAllTrackDropdowns();
+      refreshInspector();
+      refreshTrackSettingsList();
+      renderAll();
+
+      const payload = {
+        events,
+        trackColors,
+        activeTracks,
+        registeredTracks,
+        layoutMode,
+        zoomSensitivity,
+        gridDensityMultiplier,
+        activeBgColor,
+        minimapMode,
+        minimapHeight,
+        minimapWidth
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      saveToFile();
+
+      isUndoing = false;
+      updateUndoButtonState();
+      showAlert("Changes undone.");
+    }
+
+    function performRedo() {
+      if (redoStack.length === 0) return;
+
+      isRedoing = true;
+
+      const nextState = redoStack.pop();
+      undoStack.push(nextState);
+
+      const snapshot = JSON.parse(nextState);
+
+      events = snapshot.events;
+      registeredTracks = snapshot.registeredTracks;
+      activeTracks = snapshot.activeTracks;
+      trackColors = snapshot.trackColors;
+
+      initEvents();
+      refreshAllTrackDropdowns();
+      refreshInspector();
+      refreshTrackSettingsList();
+      renderAll();
+
+      const payload = {
+        events,
+        trackColors,
+        activeTracks,
+        registeredTracks,
+        layoutMode,
+        zoomSensitivity,
+        gridDensityMultiplier,
+        activeBgColor,
+        minimapMode,
+        minimapHeight,
+        minimapWidth
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      saveToFile();
+
+      isRedoing = false;
+      updateUndoButtonState();
+      showAlert("Changes redone.");
+    }
+
+    function updateUndoButtonState() {
+      const undoBtn = document.getElementById("undo-btn");
+      const redoBtn = document.getElementById("redo-btn");
+
+      if (undoBtn) {
+        const canUndo = undoStack.length > 1;
+        undoBtn.disabled = !canUndo;
+        if (canUndo) {
+          undoBtn.classList.remove("text-slate-300");
+          undoBtn.classList.add("text-slate-600");
+        } else {
+          undoBtn.classList.remove("text-slate-600");
+          undoBtn.classList.add("text-slate-300");
+        }
+      }
+
+      if (redoBtn) {
+        const canRedo = redoStack.length > 0;
+        redoBtn.disabled = !canRedo;
+        if (canRedo) {
+          redoBtn.classList.remove("text-slate-300");
+          redoBtn.classList.add("text-slate-600");
+        } else {
+          redoBtn.classList.remove("text-slate-600");
+          redoBtn.classList.add("text-slate-300");
+        }
+      }
+    }
+  </script>
+</body>
+</html>
